@@ -1,9 +1,9 @@
 package com.example.bossmod.client.render;
 
 import com.example.bossmod.entity.ModMinionSkeletonEntity;
-import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.MobEntityRenderer;
+import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
