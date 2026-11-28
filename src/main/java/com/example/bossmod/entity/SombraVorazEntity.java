@@ -249,3 +249,191 @@ public class SombraVorazEntity extends HostileEntity {
         Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED)).setBaseValue(0.43);
         this.playSound(SoundEvents.ENTITY_WITHER_SPAWN, 2.5f, 0.75f);
     }
+
+    private void enterPhase3() {
+        phase3Reached = true;
+        this.dataTracker.set(PHASE, 3);
+        setPhaseHealth(PHASE_3_MAX_HP);
+        Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED)).setBaseValue(0.49);
+        this.playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 2.5f, 0.65f);
+    }
+
+    private void cleanupDeadMinions() {
+        if (!(this.getWorld() instanceof ServerWorld serverWorld)) return;
+        spawnedMinionIds.removeIf(uuid -> {
+            Entity entity = serverWorld.getEntity(uuid);
+            return entity == null || !entity.isAlive() || entity.isRemoved();
+        });
+    }
+
+    public void summonSkeletonArmy() {
+        if (!(this.getWorld() instanceof ServerWorld serverWorld)) return;
+
+        triggerAnim(ANIM_SUMMON, 20);
+        this.playSound(SoundEvents.ENTITY_EVOKER_PREPARE_SUMMON, 2.5f, 0.8f);
+
+        spawnMinionBatch(serverWorld, ModEntities.CONSUMED_SKELETON, MINIONS_PER_SKELETON_TYPE);
+        spawnMinionBatch(serverWorld, ModEntities.DARK_SKELETON, MINIONS_PER_SKELETON_TYPE);
+        spawnMinionBatch(serverWorld, ModEntities.GHOST_SKELETON, MINIONS_PER_SKELETON_TYPE);
+
+        setExhausted(true);
+    }
+
+    private <T extends HostileEntity> void spawnMinionBatch(ServerWorld world, EntityType<T> type, int count) {
+        for (int i = 0; i < count; i++) {
+            double angle = (2.0 * Math.PI * i) / count + this.random.nextDouble() * 0.3;
+            double radius = 5.0 + this.random.nextDouble() * 20.0;
+            double sx = this.getX() + Math.cos(angle) * radius;
+            double sz = this.getZ() + Math.sin(angle) * radius;
+            double sy = this.getY();
+
+            T minion = type.create(world, SpawnReason.MOB_SUMMONED);
+            if (minion != null) {
+                minion.refreshPositionAndAngles(sx, sy, sz, this.random.nextFloat() * 360.0f, 0.0f);
+                if (this.getTarget() instanceof PlayerEntity player) {
+                    minion.setTarget(player);
+                }
+                world.spawnEntity(minion);
+                spawnedMinionIds.add(minion.getUuid());
+            }
+        }
+    }
+
+    public void performMeleeSweep(LivingEntity target) {
+        if (!(this.getWorld() instanceof ServerWorld serverWorld)) return;
+
+        triggerAnim(ANIM_MELEE_CLEAVE, 7);
+        this.playSound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 2.5f, 0.85f);
+
+        Box box = this.getBoundingBox().expand(MELEE_RADIUS, 16.0, MELEE_RADIUS);
+        List<LivingEntity> targets = serverWorld.getEntitiesByClass(
+                LivingEntity.class,
+                box,
+                e -> e != this && e.isAlive() && !spawnedMinionIds.contains(e.getUuid())
+        );
+
+        float baseDamage = (float) this.getAttributeValue(EntityAttributes.ATTACK_DAMAGE);
+        float phaseScale = 1.0f + (getPhase() - 1) * 0.25f;
+        float finalDamage = baseDamage * phaseScale * DAMAGE_MULTIPLIER;
+        DamageSource source = this.getDamageSources().mobAttack(this);
+
+        for (LivingEntity victim : targets) {
+            if (this.squaredDistanceTo(victim) <= MELEE_RADIUS * MELEE_RADIUS) {
+                victim.damage(serverWorld, source, finalDamage);
+                Vec3d knock = victim.getPos().subtract(this.getPos()).normalize().multiply(1.65);
+                victim.addVelocity(knock.x, 0.55, knock.z);
+                victim.velocityModified = true;
+            }
+        }
+
+        for (int i = -12; i <= 12; i++) {
+            double rad = Math.toRadians(this.getYaw() + i * 7.5);
+            double px = this.getX() - Math.sin(rad) * 8.0;
+            double pz = this.getZ() + Math.cos(rad) * 8.0;
+            serverWorld.spawnParticles(ParticleTypes.SWEEP_ATTACK, px, this.getY() + 4.0, pz, 1, 0, 0, 0, 0);
+        }
+    }
+
+    public void performRangedBarrage(LivingEntity target) {
+        if (!(this.getWorld() instanceof ServerWorld serverWorld) || target == null) return;
+
+        triggerAnim(ANIM_RANGED_VOLLEY, 8);
+        this.playSound(SoundEvents.ENTITY_WITHER_SHOOT, 2.5f, 0.9f);
+
+        int count = 3 + getPhase();
+        float boltDamage = (float) (this.getAttributeValue(EntityAttributes.ATTACK_DAMAGE) * 0.95f * DAMAGE_MULTIPLIER);
+
+        Vec3d origin = new Vec3d(this.getX(), this.getEyeY() + 1.0, this.getZ());
+        Vec3d aim = target.getEyePos().subtract(origin).normalize();
+
+        for (int i = 0; i < count; i++) {
+            double offset = (i - (count - 1) / 2.0) * 0.04;
+            Vec3d dir = aim.add(offset, offset * 0.25, -offset).normalize();
+            ShadowBoltEntity bolt = new ShadowBoltEntity(ModEntities.SHADOW_BOLT, serverWorld, this, boltDamage, RANGED_RADIUS);
+            bolt.setPosition(origin);
+            bolt.setVelocity(dir.x * 3.1, dir.y * 3.1, dir.z * 3.1);
+            serverWorld.spawnEntity(bolt);
+        }
+    }
+
+    @Override
+    public void writeCustomDataToNbt(NbtCompound nbt) {
+        super.writeCustomDataToNbt(nbt);
+        nbt.putInt("Phase", getPhase());
+        nbt.putBoolean("Exhausted", isExhausted());
+        nbt.putInt("AttackCooldown", attackCooldown);
+        nbt.putInt("SummonCooldown", summonCooldown);
+    }
+
+    @Override
+    public void readCustomDataFromNbt(NbtCompound nbt) {
+        super.readCustomDataFromNbt(nbt);
+        int loadedPhase = Math.max(1, nbt.getInt("Phase"));
+        this.dataTracker.set(PHASE, loadedPhase);
+        if (loadedPhase == 3) {
+            phase2Reached = true;
+            phase3Reached = true;
+            setPhaseHealth(PHASE_3_MAX_HP);
+        } else if (loadedPhase == 2) {
+            phase2Reached = true;
+            setPhaseHealth(PHASE_2_MAX_HP);
+        } else {
+            setPhaseHealth(PHASE_1_MAX_HP);
+        }
+        setExhausted(nbt.getBoolean("Exhausted"));
+        this.attackCooldown = nbt.getInt("AttackCooldown");
+        this.summonCooldown = nbt.getInt("SummonCooldown");
+    }
+
+    private static class BossCombatGoal extends Goal {
+        private final SombraVorazEntity boss;
+
+        public BossCombatGoal(SombraVorazEntity boss) {
+            this.boss = boss;
+            this.setControls(EnumSet.of(Control.MOVE, Control.LOOK));
+        }
+
+        @Override
+        public boolean canStart() {
+            if (boss.isExhausted()) return false;
+            LivingEntity target = boss.getTarget();
+            return target != null && target.isAlive() && boss.squaredDistanceTo(target) <= RANGED_RADIUS * RANGED_RADIUS;
+        }
+
+        @Override
+        public void tick() {
+            if (boss.isExhausted()) {
+                boss.getNavigation().stop();
+                return;
+            }
+
+            LivingEntity target = boss.getTarget();
+            if (target == null || !target.isAlive()) return;
+
+            double distSq = boss.squaredDistanceTo(target);
+            boss.getLookControl().lookAt(target, 60.0f, 60.0f);
+
+            if (boss.summonCooldown <= 0 && distSq <= RANGED_RADIUS * RANGED_RADIUS) {
+                boss.summonSkeletonArmy();
+                return;
+            }
+
+            if (distSq > MELEE_RADIUS * MELEE_RADIUS) {
+                boss.getNavigation().startMovingTo(target, 1.45);
+            } else {
+                boss.getNavigation().stop();
+            }
+
+            int cooldown = Math.max(4, 10 - (boss.getPhase() - 1) * 2);
+            if (boss.attackCooldown <= 0) {
+                if (distSq <= MELEE_RADIUS * MELEE_RADIUS) {
+                    boss.performMeleeSweep(target);
+                    boss.attackCooldown = cooldown;
+                } else if (distSq <= RANGED_RADIUS * RANGED_RADIUS) {
+                    boss.performRangedBarrage(target);
+                    boss.attackCooldown = cooldown + 1;
+                }
+            }
+        }
+    }
+}
