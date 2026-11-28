@@ -31,7 +31,7 @@ public class ModEntities {
             Registries.ENTITY_TYPE,
             SOMBRA_VORAZ_KEY,
             EntityType.Builder.create(SombraVorazEntity::new, SpawnGroup.MONSTER)
-                    .dimensions(3.2f, 5.2f)
+                    .dimensions(6.5f, 20.0f) // ~20 bloques de altura y silueta ancha/robusta
                     .maxTrackingRange(320)
                     .trackingTickInterval(1)
                     .build(SOMBRA_VORAZ_KEY)
@@ -41,7 +41,7 @@ public class ModEntities {
             Registries.ENTITY_TYPE,
             SHADOW_BOLT_KEY,
             EntityType.Builder.<ShadowBoltEntity>create(ShadowBoltEntity::new, SpawnGroup.MISC)
-                    .dimensions(0.65f, 0.65f)
+                    .dimensions(0.85f, 0.85f)
                     .maxTrackingRange(320)
                     .trackingTickInterval(1)
                     .build(SHADOW_BOLT_KEY)
