@@ -6,11 +6,11 @@ import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.MobEntityRenderer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.render.entity.state.BipedEntityRenderState;
 import net.minecraft.util.Identifier;
 
 public class MiniBossOscuroRenderer
-        extends MobEntityRenderer<MiniBossOscuroEntity, LivingEntityRenderState, BipedEntityModel<LivingEntityRenderState>> {
+        extends MobEntityRenderer<MiniBossOscuroEntity, BipedEntityRenderState, BipedEntityModel<BipedEntityRenderState>> {
 
     private static final Identifier TEXTURE =
             Identifier.of(BossMod.MOD_ID, "textures/entity/mini_boss_oscuro.png");
@@ -24,12 +24,12 @@ public class MiniBossOscuroRenderer
     }
 
     @Override
-    public LivingEntityRenderState createRenderState() {
-        return new LivingEntityRenderState();
+    public BipedEntityRenderState createRenderState() {
+        return new BipedEntityRenderState();
     }
 
     @Override
-    public Identifier getTexture(LivingEntityRenderState state) {
+    public Identifier getTexture(BipedEntityRenderState state) {
         return TEXTURE;
     }
 }
