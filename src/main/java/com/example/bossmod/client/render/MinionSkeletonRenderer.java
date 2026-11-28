@@ -9,13 +9,15 @@ import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 
-public class MinionSkeletonRenderer extends MobEntityRenderer<ModMinionSkeletonEntity, LivingEntityRenderState, EntityModel<LivingEntityRenderState>> {
+public class MinionSkeletonRenderer<M extends EntityModel<LivingEntityRenderState>>
+        extends MobEntityRenderer<ModMinionSkeletonEntity, LivingEntityRenderState, M> {
 
     private final Identifier texture;
     private final boolean ghost;
 
+    @SuppressWarnings("unchecked")
     public MinionSkeletonRenderer(EntityRendererFactory.Context context, EntityModelLayer layer, Identifier texture, boolean ghost) {
-        super(context, ghost ? new GhostSkeletonModel(context.getPart(layer)) : new ConsumedDarkSkeletonModel(context.getPart(layer)), 0.5f);
+        super(context, (M) (ghost ? new GhostSkeletonModel(context.getPart(layer)) : new ConsumedDarkSkeletonModel(context.getPart(layer))), 0.5f);
         this.texture = texture;
         this.ghost = ghost;
     }
