@@ -370,4 +370,69 @@ public class SombraVorazEntity extends HostileEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        int
+        int loadedPhase = Math.max(1, nbt.getInt("Phase"));
+        this.phase2Reached = nbt.getBoolean("Phase2Reached") || loadedPhase >= 2;
+        this.phase3Reached = nbt.getBoolean("Phase3Reached") || loadedPhase >= 3;
+
+        float defaultMax = loadedPhase >= 3 ? PHASE_3_MAX_HP : (loadedPhase == 2 ? PHASE_2_MAX_HP : PHASE_1_MAX_HP);
+        float loadedMax = nbt.contains("PhaseMaxHealth") ? nbt.getFloat("PhaseMaxHealth") : defaultMax;
+        float loadedCur = nbt.contains("PhaseCurrentHealth") ? nbt.getFloat("PhaseCurrentHealth") : loadedMax;
+        configurePhase(loadedPhase, loadedMax, loadedCur);
+
+        setExhausted(nbt.getBoolean("Exhausted"));
+        this.attackCooldown = nbt.getInt("AttackCooldown");
+        this.summonCooldown = nbt.getInt("SummonCooldown");
+    }
+
+    private static class BossCombatGoal extends Goal {
+        private final SombraVorazEntity boss;
+
+        public BossCombatGoal(SombraVorazEntity boss) {
+            this.boss = boss;
+            this.setControls(EnumSet.of(Control.MOVE, Control.LOOK));
+        }
+
+        @Override
+        public boolean canStart() {
+            if (boss.isExhausted()) return false;
+            LivingEntity target = boss.getTarget();
+            return target != null && target.isAlive() && boss.squaredDistanceTo(target) <= RANGED_RADIUS * RANGED_RADIUS;
+        }
+
+        @Override
+        public void tick() {
+            if (boss.isExhausted()) {
+                boss.getNavigation().stop();
+                return;
+            }
+
+            LivingEntity target = boss.getTarget();
+            if (target == null || !target.isAlive()) return;
+
+            double distSq = boss.squaredDistanceTo(target);
+            boss.getLookControl().lookAt(target, 60.0f, 60.0f);
+
+            if (boss.summonCooldown <= 0 && distSq <= RANGED_RADIUS * RANGED_RADIUS) {
+                boss.summonSkeletonArmy();
+                return;
+            }
+
+            if (distSq > MELEE_RADIUS * MELEE_RADIUS) {
+                boss.getNavigation().startMovingTo(target, 1.45);
+            } else {
+                boss.getNavigation().stop();
+            }
+
+            int cooldown = Math.max(4, 10 - (boss.getPhase() - 1) * 2);
+            if (boss.attackCooldown <= 0) {
+                if (distSq <= MELEE_RADIUS * MELEE_RADIUS) {
+                    boss.performMeleeSweep(target);
+                    boss.attackCooldown = cooldown;
+                } else if (distSq <= RANGED_RADIUS * RANGED_RADIUS) {
+                    boss.performRangedBarrage(target);
+                    boss.attackCooldown = cooldown + 1;
+                }
+            }
+        }
+    }
+}
