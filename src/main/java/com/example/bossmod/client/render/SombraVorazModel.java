@@ -170,12 +170,4 @@ public class SombraVorazModel extends EntityModel<SombraVorazRenderState> {
             this.armL.pitch = -1.4f * pulse;
             this.pauldronR.pitch = -1.15f * pulse;
             this.pauldronL.pitch = -1.15f * pulse;
-        } else if (anim == SombraVorazEntity.ANIM_SUMMON) {
-            float lift = MathHelper.sin(progress * MathHelper.PI);
-            this.body.pitch = -0.22f * lift;
-            this.head.pitch = -0.48f * lift;
-            this.armR.pitch = -2.35f * lift;
-            this.armL.pitch = -2.35f * lift;
-            this.armR.roll = 0.42f * lift;
-            this.armL.roll = -0.42f * lift;
-        }
+        } else if (anim == SombraVorazEntity.ANIM_
