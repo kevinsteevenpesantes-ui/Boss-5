@@ -126,4 +126,79 @@ public class SombraVorazModel extends EntityModel<SombraVorazRenderState> {
         this.head.yaw = 0.0f;
         this.head.pitch = state.pitch * MathHelper.RADIANS_PER_DEGREE * 0.45f;
 
-        float breath = MathHelper.
+        float breath = MathHelper.sin(age * 0.14f);
+        this.robe.pitch = breath * 0.035f;
+        this.robe.roll = MathHelper.cos(age * 0.09f) * 0.03f;
+        this.horns.roll = breath * 0.045f;
+        this.hornSpikes.roll = -breath * 0.045f;
+        this.browCrest.pitch = -breath * 0.035f;
+
+        this.legR.pitch = MathHelper.cos(limbSwing * 0.75f) * 1.15f * limbAmount;
+        this.legL.pitch = MathHelper.cos(limbSwing * 0.75f + MathHelper.PI) * 1.15f * limbAmount;
+        this.armR.pitch = MathHelper.cos(limbSwing * 0.75f + MathHelper.PI) * 0.6f * limbAmount;
+        this.armL.pitch = MathHelper.cos(limbSwing * 0.75f) * 0.6f * limbAmount;
+        this.pauldronR.pitch = this.armR.pitch * 0.7f;
+        this.pauldronL.pitch = this.armL.pitch * 0.7f;
+
+        int anim = state.animState;
+        float progress = 1.0f - MathHelper.clamp(state.animTicks / 12.0f, 0.0f, 1.0f);
+
+        if (anim == SombraVorazEntity.ANIM_MELEE_CLEAVE) {
+            if (progress < 0.3f) {
+                float p = progress / 0.3f;
+                this.body.yaw = -0.7f * p;
+                this.armL.pitch = -1.7f * p;
+                this.blade.roll = 0.55f * p;
+                this.bladeEdge.roll = 0.55f * p;
+                this.armR.pitch = 0.5f * p;
+            } else {
+                float p = (progress - 0.3f) / 0.7f;
+                float swing = MathHelper.sin(p * MathHelper.PI);
+                this.body.yaw = MathHelper.lerp(swing, -0.7f, 0.9f);
+                this.body.pitch = 0.28f * swing;
+                this.armL.pitch = MathHelper.lerp(swing, -1.7f, 1.3f);
+                this.blade.roll = -0.45f * swing;
+                this.bladeEdge.roll = -0.45f * swing;
+                this.armR.pitch = -0.55f * swing;
+                this.head.pitch += 0.22f * swing;
+            }
+        } else if (anim == SombraVorazEntity.ANIM_RANGED_VOLLEY) {
+            float pulse = MathHelper.sin(progress * MathHelper.PI);
+            this.body.pitch = -0.18f * pulse;
+            this.head.pitch = -0.38f * pulse;
+            this.armR.pitch = -1.4f * pulse;
+            this.armL.pitch = -1.4f * pulse;
+            this.pauldronR.pitch = -1.15f * pulse;
+            this.pauldronL.pitch = -1.15f * pulse;
+        } else if (anim == SombraVorazEntity.ANIM_SUMMON) {
+            float lift = MathHelper.sin(progress * MathHelper.PI);
+            this.body.pitch = -0.22f * lift;
+            this.head.pitch = -0.48f * lift;
+            this.armR.pitch = -2.35f * lift;
+            this.armL.pitch = -2.35f * lift;
+            this.armR.roll = 0.42f * lift;
+            this.armL.roll = -0.42f * lift;
+        } else if (anim == SombraVorazEntity.ANIM_EXHAUSTED || state.exhausted) {
+            float pant = MathHelper.sin(age * 0.28f);
+            this.body.pitch = 0.4f + pant * 0.045f;
+            this.head.pitch = 0.48f + pant * 0.065f;
+            this.armR.pitch = 0.38f + pant * 0.055f;
+            this.armL.pitch = 0.45f + pant * 0.055f;
+            this.pauldronR.pitch = 0.32f;
+            this.pauldronL.pitch = 0.32f;
+            this.blade.pitch = 0.28f;
+            this.bladeEdge.pitch = 0.28f;
+        }
+    }
+
+    private void resetModelTransforms() {
+        for (ModelPart part : List.of(
+                root, legR, legL, body, robe, pauldronR, pauldronL,
+                head, browCrest, horns, hornSpikes, armR, armL, blade, bladeEdge
+        )) {
+            part.pitch = 0.0f;
+            part.yaw = 0.0f;
+            part.roll = 0.0f;
+        }
+    }
+}
