@@ -56,4 +56,12 @@ public final class ModItems {
             entries.add(CONSUMED_ZOMBIE_SPAWN_EGG);
             entries.add(DARK_COBBLESTONE_ZOMBIE_SPAWN_EGG);
             entries.add(COBBLESTONE_SPIDER_SPAWN_EGG);
-            entries.add(MINI_BOSS_
+            entries.add(MINI_BOSS_OSCURO_SPAWN_EGG);
+            entries.add(CONSUMED_SKELETON_SPAWN_EGG);
+            entries.add(DARK_SKELETON_SPAWN_EGG);
+            entries.add(GHOST_SKELETON_SPAWN_EGG);
+            entries.add(MOD_MINION_SKELETON_SPAWN_EGG);
+            entries.add(SOMBRA_VORAZ_SPAWN_EGG);
+        });
+    }
+}
