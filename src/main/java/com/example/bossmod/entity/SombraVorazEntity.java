@@ -32,6 +32,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
+import java.lang.reflect.Field;
 import java.util.*;
 
 public class SombraVorazEntity extends HostileEntity {
@@ -48,6 +49,7 @@ public class SombraVorazEntity extends HostileEntity {
     public static final float PHASE_1_MAX_HP = 3000.0f * 2.0f;
     public static final float PHASE_2_MAX_HP = 7000.0f * 2.0f;
     public static final float PHASE_3_MAX_HP = 18000.0f * 2.0f;
+    private static final double MAX_ALLOWED_HEALTH_CAP = 200000.0;
 
     public static final int ANIM_IDLE = 0;
     public static final int ANIM_WALK = 1;
@@ -80,33 +82,38 @@ public class SombraVorazEntity extends HostileEntity {
     public SombraVorazEntity(EntityType<? extends HostileEntity> entityType, World world) {
         super(entityType, world);
         this.experiencePoints = 10000;
-        unlockMaxHealthAttribute();
-        this.setHealth(PHASE_1_MAX_HP);
+        applyHealthForPhase(1, PHASE_1_MAX_HP, true);
     }
 
-    private void unlockMaxHealthAttribute() {
+    private static void widenMaxHealthCap(EntityAttribute attribute) {
+        if (attribute instanceof ClampedEntityAttribute clamped) {
+            for (String fieldName : new String[]{"maxValue", "field_23706"}) {
+                try {
+                    Field field = ClampedEntityAttribute.class.getDeclaredField(fieldName);
+                    field.setAccessible(true);
+                    if (field.getDouble(clamped) < MAX_ALLOWED_HEALTH_CAP) {
+                        field.setDouble(clamped, MAX_ALLOWED_HEALTH_CAP);
+                    }
+                    return;
+                } catch (ReflectiveOperationException ignored) {
+                }
+            }
+        }
+    }
+
+    private void applyHealthForPhase(int phaseNumber, float maxHp, boolean refillFullHealth) {
+        this.dataTracker.set(PHASE, phaseNumber);
         EntityAttributeInstance maxHealthInst = this.getAttributeInstance(EntityAttributes.MAX_HEALTH);
         if (maxHealthInst != null) {
             RegistryEntry<EntityAttribute> entry = maxHealthInst.getAttribute();
-            if (entry.value() instanceof ClampedEntityAttribute clamped) {
-                try {
-                    var field = ClampedEntityAttribute.class.getDeclaredField("maxValue");
-                    field.setAccessible(true);
-                    field.setDouble(clamped, 100000.0);
-                } catch (Exception ignored) {
-                }
-            }
-            maxHealthInst.setBaseValue(PHASE_1_MAX_HP);
+            widenMaxHealthCap(entry.value());
+            maxHealthInst.setBaseValue(maxHp);
         }
-    }
-
-    private void setPhaseHealth(float targetMaxHp) {
-        unlockMaxHealthAttribute();
-        EntityAttributeInstance maxHealthInst = this.getAttributeInstance(EntityAttributes.MAX_HEALTH);
-        if (maxHealthInst != null) {
-            maxHealthInst.setBaseValue(targetMaxHp);
+        if (refillFullHealth) {
+            this.setHealth(maxHp);
+        } else if (this.getHealth() > maxHp) {
+            this.setHealth(maxHp);
         }
-        this.setHealth(targetMaxHp);
     }
 
     public static DefaultAttributeContainer.Builder createBossAttributes() {
@@ -188,11 +195,12 @@ public class SombraVorazEntity extends HostileEntity {
         if (!this.getWorld().isClient) {
             cleanupDeadMinions();
 
+            float currentMax = Math.max(1.0f, this.getMaxHealth());
             float heartsRemaining = Math.max(0.0f, this.getHealth() / 2.0f);
-            this.bossBar.setPercent(Math.max(0.0f, Math.min(1.0f, this.getHealth() / this.getMaxHealth())));
+            this.bossBar.setPercent(Math.max(0.0f, Math.min(1.0f, this.getHealth() / currentMax)));
             this.bossBar.setName(Text.literal(
                     Text.translatable("entity.bossmod.sombra_voraz").getString()
-                            + " [Fase " + getPhase() + " - " + (int) heartsRemaining + " corazones]"
+                            + " [Fase " + getPhase() + " - " + Math.round(heartsRemaining) + " corazones]"
                             + (isExhausted() ? " - Cansado (" + spawnedMinionIds.size() + " esbirros)" : "")
             ));
 
@@ -231,29 +239,27 @@ public class SombraVorazEntity extends HostileEntity {
 
     @Override
     public boolean damage(ServerWorld world, DamageSource source, float amount) {
-        if (!phase2Reached && getPhase() == 1 && this.getHealth() - amount <= 1.0f) {
+        if (!phase2Reached && getPhase() == 1 && this.getHealth() - amount <= 0.0f) {
             enterPhase2();
-            return false;
+            return true;
         }
-        if (!phase3Reached && getPhase() == 2 && this.getHealth() - amount <= 1.0f) {
+        if (!phase3Reached && getPhase() == 2 && this.getHealth() - amount <= 0.0f) {
             enterPhase3();
-            return false;
+            return true;
         }
         return super.damage(world, source, amount);
     }
 
     private void enterPhase2() {
         phase2Reached = true;
-        this.dataTracker.set(PHASE, 2);
-        setPhaseHealth(PHASE_2_MAX_HP);
+        applyHealthForPhase(2, PHASE_2_MAX_HP, true);
         Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED)).setBaseValue(0.43);
         this.playSound(SoundEvents.ENTITY_WITHER_SPAWN, 2.5f, 0.75f);
     }
 
     private void enterPhase3() {
         phase3Reached = true;
-        this.dataTracker.set(PHASE, 3);
-        setPhaseHealth(PHASE_3_MAX_HP);
+        applyHealthForPhase(3, PHASE_3_MAX_HP, true);
         Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED)).setBaseValue(0.49);
         this.playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 2.5f, 0.65f);
     }
@@ -369,16 +375,15 @@ public class SombraVorazEntity extends HostileEntity {
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
         int loadedPhase = Math.max(1, nbt.getInt("Phase"));
-        this.dataTracker.set(PHASE, loadedPhase);
-        if (loadedPhase == 3) {
+        if (loadedPhase >= 3) {
             phase2Reached = true;
             phase3Reached = true;
-            setPhaseHealth(PHASE_3_MAX_HP);
+            applyHealthForPhase(3, PHASE_3_MAX_HP, false);
         } else if (loadedPhase == 2) {
             phase2Reached = true;
-            setPhaseHealth(PHASE_2_MAX_HP);
+            applyHealthForPhase(2, PHASE_2_MAX_HP, false);
         } else {
-            setPhaseHealth(PHASE_1_MAX_HP);
+            applyHealthForPhase(1, PHASE_1_MAX_HP, false);
         }
         setExhausted(nbt.getBoolean("Exhausted"));
         this.attackCooldown = nbt.getInt("AttackCooldown");
