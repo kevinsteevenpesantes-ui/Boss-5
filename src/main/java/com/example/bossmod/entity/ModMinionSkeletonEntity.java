@@ -1,101 +1,42 @@
-package com.example.bossmod.entity;
+package com.example.bossmod.client.render;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.ai.goal.*;
-import net.minecraft.entity.attribute.DefaultAttributeContainer;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.world.World;
+import com.example.bossmod.entity.ModMinionSkeletonEntity;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.render.entity.EntityRendererFactory;
+import net.minecraft.client.render.entity.MobEntityRenderer;
+import net.minecraft.client.render.entity.model.EntityModelLayer;
+import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.util.Identifier;
 
-public abstract class ModMinionSkeletonEntity extends HostileEntity {
+public class MinionSkeletonRenderer<M extends EntityModel<LivingEntityRenderState>>
+        extends MobEntityRenderer<ModMinionSkeletonEntity, LivingEntityRenderState, M> {
 
-    public static final double ATTACK_DAMAGE_10_HEARTS = 20.0;
-    public static final double BASE_SPEED = 0.45;
-    public static final double PLAYER_CHASE_MULTIPLIER = 1.95;
+    private final Identifier texture;
+    private final boolean ghost;
 
-    protected ModMinionSkeletonEntity(EntityType<? extends HostileEntity> entityType, World world) {
-        super(entityType, world);
-        this.experiencePoints = 15;
-    }
-
-    public static DefaultAttributeContainer.Builder createMinionAttributes() {
-        return HostileEntity.createHostileAttributes()
-                .add(EntityAttributes.MAX_HEALTH, 40.0)
-                .add(EntityAttributes.ATTACK_DAMAGE, ATTACK_DAMAGE_10_HEARTS)
-                .add(EntityAttributes.MOVEMENT_SPEED, BASE_SPEED)
-                .add(EntityAttributes.FOLLOW_RANGE, 160.0);
+    @SuppressWarnings("unchecked")
+    public MinionSkeletonRenderer(EntityRendererFactory.Context context, EntityModelLayer layer, Identifier texture, boolean ghost) {
+        super(context, (M) (ghost ? new GhostSkeletonModel(context.getPart(layer)) : new ConsumedDarkSkeletonModel(context.getPart(layer))), 0.5f);
+        this.texture = texture;
+        this.ghost = ghost;
     }
 
     @Override
-    protected void initGoals() {
-        this.goalSelector.add(0, new SwimGoal(this));
-        this.goalSelector.add(1, new FastPlayerMeleeGoal(this, PLAYER_CHASE_MULTIPLIER, true));
-        this.goalSelector.add(2, new LookAtEntityGoal(this, PlayerEntity.class, 80.0f));
-        this.goalSelector.add(3, new LookAroundGoal(this));
-
-        this.targetSelector.add(1, new ActiveTargetGoal<>(this, PlayerEntity.class, true));
+    public LivingEntityRenderState createRenderState() {
+        return new LivingEntityRenderState();
     }
 
     @Override
-    public void setTarget(LivingEntity target) {
-        if (target == null || target instanceof PlayerEntity) {
-            super.setTarget(target);
+    protected void scale(LivingEntityRenderState state, MatrixStack matrices) {
+        if (ghost) {
+            float bob = (float) Math.sin(state.age * 0.15f) * 0.08f;
+            matrices.translate(0.0f, -0.15f + bob, 0.0f);
         }
     }
 
     @Override
-    public void tick() {
-        super.tick();
-        if (!this.getWorld().isClient) {
-            LivingEntity target = this.getTarget();
-            if (!(target instanceof PlayerEntity) || !target.isAlive()) {
-                if (target != null) {
-                    super.setTarget(null);
-                }
-                return;
-            }
-
-            if (this.getNavigation().isIdle()) {
-                this.getNavigation().startMovingTo(target, PLAYER_CHASE_MULTIPLIER);
-            } else {
-                this.getNavigation().setSpeed(PLAYER_CHASE_MULTIPLIER);
-            }
-        }
-    }
-
-    @Override
-    public boolean tryAttack(ServerWorld world, Entity target) {
-        if (!(target instanceof PlayerEntity player)) {
-            return false;
-        }
-        DamageSource source = this.getDamageSources().mobAttack(this);
-        boolean damaged = player.damage(world, source, (float) ATTACK_DAMAGE_10_HEARTS);
-        if (damaged) {
-            this.onAttacking(player);
-        }
-        return damaged;
-    }
-
-    private static class FastPlayerMeleeGoal extends MeleeAttackGoal {
-        public FastPlayerMeleeGoal(HostileEntity mob, double speed, boolean pauseWhenMobIdle) {
-            super(mob, speed, pauseWhenMobIdle);
-        }
-
-        @Override
-        public boolean canStart() {
-            LivingEntity target = this.mob.getTarget();
-            return target instanceof PlayerEntity && super.canStart();
-        }
-
-        @Override
-        public boolean shouldContinue() {
-            LivingEntity target = this.mob.getTarget();
-            return target instanceof PlayerEntity && super.shouldContinue();
-        }
+    public Identifier getTexture(LivingEntityRenderState state) {
+        return texture;
     }
 }
