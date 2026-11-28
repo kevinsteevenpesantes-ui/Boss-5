@@ -6,6 +6,9 @@ import com.example.bossmod.entity.ModEntities;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.minecraft.client.render.entity.SpiderEntityRenderer;
+import net.minecraft.client.render.entity.WardenEntityRenderer;
+import net.minecraft.client.render.entity.ZombieEntityRenderer;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
 import net.minecraft.util.Identifier;
 
@@ -35,5 +38,11 @@ public class BossModClient implements ClientModInitializer {
                 new MinionSkeletonRenderer(ctx, DARK_SKELETON_LAYER, Identifier.of(BossMod.MOD_ID, "textures/entity/esqueleto_oscuro.png"), false));
         EntityRendererRegistry.register(ModEntities.GHOST_SKELETON, ctx ->
                 new MinionSkeletonRenderer(ctx, GHOST_SKELETON_LAYER, Identifier.of(BossMod.MOD_ID, "textures/entity/esqueleto_fantasma.png"), true));
+
+        EntityRendererRegistry.register(ModEntities.COBBLESTONE_ZOMBIE, ZombieEntityRenderer::new);
+        EntityRendererRegistry.register(ModEntities.CONSUMED_ZOMBIE, ZombieEntityRenderer::new);
+        EntityRendererRegistry.register(ModEntities.DARK_COBBLESTONE_ZOMBIE, ZombieEntityRenderer::new);
+        EntityRendererRegistry.register(ModEntities.COBBLESTONE_SPIDER, SpiderEntityRenderer::new);
+        EntityRendererRegistry.register(ModEntities.MINI_BOSS_OSCURO, WardenEntityRenderer::new);
     }
 }
