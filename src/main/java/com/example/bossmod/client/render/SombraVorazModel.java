@@ -117,13 +117,13 @@ public class SombraVorazModel extends EntityModel<SombraVorazRenderState> {
     @Override
     public void setAngles(SombraVorazRenderState state) {
         super.setAngles(state);
-        resetTransforms();
+        resetModelTransforms();
 
         float age = state.age;
-        float limbSwing = state.limbSwingAnimationProgress;
-        float limbAmount = state.limbSwingAmplitude;
+        float limbSwing = state.limbSwing;
+        float limbAmount = state.limbAmplitude;
 
-        this.head.yaw = state.yaw * MathHelper.RADIANS_PER_DEGREE * 0.45f;
+        this.head.yaw = state.relativeHeadYaw * MathHelper.RADIANS_PER_DEGREE * 0.45f;
         this.head.pitch = state.pitch * MathHelper.RADIANS_PER_DEGREE * 0.45f;
 
         float breath = MathHelper.sin(age * 0.14f);
@@ -191,7 +191,7 @@ public class SombraVorazModel extends EntityModel<SombraVorazRenderState> {
         }
     }
 
-    private void resetTransforms() {
+    private void resetModelTransforms() {
         for (ModelPart part : List.of(
                 root, legR, legL, body, robe, pauldronR, pauldronL,
                 head, browCrest, horns, hornSpikes, armR, armL, blade, bladeEdge
