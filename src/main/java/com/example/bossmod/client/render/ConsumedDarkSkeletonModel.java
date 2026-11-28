@@ -53,8 +53,8 @@ public class ConsumedDarkSkeletonModel extends EntityModel<LivingEntityRenderSta
     @Override
     public void setAngles(LivingEntityRenderState state) {
         super.setAngles(state);
-        float swing = state.limbSwing;
-        float amount = state.limbAmplitude;
+        float swing = state.age * 0.65f;
+        float amount = 0.65f;
 
         this.head.yaw = 0.0f;
         this.head.pitch = state.pitch * MathHelper.RADIANS_PER_DEGREE;
