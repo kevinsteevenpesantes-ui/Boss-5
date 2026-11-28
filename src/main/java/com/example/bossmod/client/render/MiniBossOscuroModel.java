@@ -244,11 +244,13 @@ public class MiniBossOscuroModel extends EntityModel<BipedEntityRenderState> {
         this.head.yaw = state.yawDegrees * ((float) Math.PI / 180.0F);
         this.head.pitch = state.pitch * ((float) Math.PI / 180.0F);
 
-        float limbAngle = state.limbSwingAnimationProgress;
-        float limbAmount = state.limbSwingAmplitude;
-        this.rightLeg.pitch = (float) Math.cos(limbAngle * 0.6662F) * 1.4F * limbAmount;
-        this.leftLeg.pitch = (float) Math.cos(limbAngle * 0.6662F + Math.PI) * 1.4F * limbAmount;
-        this.rightArm.pitch = (float) Math.cos(limbAngle * 0.6662F + Math.PI) * 0.8F * limbAmount;
-        this.leftArm.pitch = (float) Math.cos(limbAngle * 0.6662F) * 0.8F * limbAmount;
+        float swing = (float) Math.sin(state.age * 0.25F) * 0.25F;
+        this.rightLeg.pitch = swing;
+        this.leftLeg.pitch = -swing;
+        this.rightArm.pitch = -swing * 0.6F;
+        this.leftArm.pitch = swing * 0.6F;
     }
 }
+```[cite: 7, 8]
+
+Pégalo en `src/main/java/com/example/bossmod/client/render/MiniBossOscuroModel.java`, haz *commit* y revisa el resultado de `gradle build --no-daemon`[cite: 9, 10]. Si el compilador señala algún método o campo en concreto, pégalo aquí y lo ajustamos.
