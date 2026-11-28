@@ -4,22 +4,20 @@ import com.example.bossmod.BossMod;
 import com.example.bossmod.entity.MiniBossOscuroEntity;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.MobEntityRenderer;
-import net.minecraft.client.render.entity.model.BipedEntityModel;
-import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.state.BipedEntityRenderState;
 import net.minecraft.util.Identifier;
 
 public class MiniBossOscuroRenderer
-        extends MobEntityRenderer<MiniBossOscuroEntity, BipedEntityRenderState, BipedEntityModel<BipedEntityRenderState>> {
+        extends MobEntityRenderer<MiniBossOscuroEntity, BipedEntityRenderState, MiniBossOscuroModel> {
 
     private static final Identifier TEXTURE =
-            Identifier.of(BossMod.MOD_ID, "textures/entity/mini_boss_oscuro.png");
+            Identifier.of(BossMod.MOD_ID, "textures/entity/mini_boss_oscuro2.png");
 
     public MiniBossOscuroRenderer(EntityRendererFactory.Context context) {
         super(
                 context,
-                new BipedEntityModel<>(context.getPart(EntityModelLayers.PLAYER)),
-                0.7F
+                new MiniBossOscuroModel(context.getPart(MiniBossOscuroModel.LAYER_LOCATION)),
+                0.8F
         );
     }
 
