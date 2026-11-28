@@ -15,7 +15,7 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.Identifier;
 
-public class ModEntities {
+public final class ModEntities {
 
     public static final RegistryKey<EntityType<?>> SOMBRA_VORAZ_KEY =
             RegistryKey.of(RegistryKeys.ENTITY_TYPE, Identifier.of(BossMod.MOD_ID, "sombra_voraz"));
@@ -138,6 +138,9 @@ public class ModEntities {
                     .maxTrackingRange(200)
                     .build(MINI_BOSS_OSCURO_KEY)
     );
+
+    private ModEntities() {
+    }
 
     private static DefaultAttributeContainer.Builder defaultZombieLikeAttributes() {
         return ZombieEntity.createZombieAttributes()
