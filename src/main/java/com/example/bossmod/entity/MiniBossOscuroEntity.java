@@ -22,8 +22,9 @@ public class MiniBossOscuroEntity extends WardenEntity {
     }
 
     @Override
-    public void mobTick(ServerWorld world) {
+    protected void mobTick(ServerWorld world) {
         super.mobTick(world);
+
         if (this.sonicCooldown > 0) {
             this.sonicCooldown--;
         }
@@ -51,6 +52,10 @@ public class MiniBossOscuroEntity extends WardenEntity {
         Vec3d start = this.getEyePos();
         Vec3d end = target.getEyePos();
         Vec3d delta = end.subtract(start);
+        if (delta.lengthSquared() < 1.0E-4) {
+            return;
+        }
+
         Vec3d dir = delta.normalize();
         int steps = (int) Math.ceil(delta.length() * 4.0);
 
@@ -62,6 +67,7 @@ public class MiniBossOscuroEntity extends WardenEntity {
         target.damage(world, this.getDamageSources().sonicBoom(this), 14.0F);
         double knockback = 1.4;
         target.addVelocity(dir.x * knockback, 0.45, dir.z * knockback);
+        target.velocityModified = true;
     }
 
     @Override
