@@ -25,6 +25,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
@@ -64,6 +65,7 @@ public class SombraVorazEntity extends HostileEntity {
     );
 
     private final List<UUID> spawnedMinionIds = new ArrayList<>();
+    private ChunkPos forcedChunkPos = null;
     private float phaseMaxHealth = PHASE_1_MAX_HP;
     private float phaseCurrentHealth = PHASE_1_MAX_HP;
     private int attackCooldown = 0;
@@ -75,6 +77,41 @@ public class SombraVorazEntity extends HostileEntity {
         super(entityType, world);
         this.experiencePoints = 10000;
         configurePhase(1, PHASE_1_MAX_HP, PHASE_1_MAX_HP);
+    }
+
+    @Override
+    public boolean cannotDespawn() {
+        return true;
+    }
+
+    @Override
+    public void checkDespawn() {
+        // Nunca despawnear a Sombra Voraz por distancia o inactividad
+    }
+
+    private void updateForcedChunk() {
+        if (!(this.getWorld() instanceof ServerWorld serverWorld)) return;
+        ChunkPos currentChunk = this.getChunkPos();
+        if (forcedChunkPos == null || !forcedChunkPos.equals(currentChunk)) {
+            if (forcedChunkPos != null) {
+                serverWorld.setChunkForced(forcedChunkPos.x, forcedChunkPos.z, false);
+            }
+            forcedChunkPos = currentChunk;
+            serverWorld.setChunkForced(forcedChunkPos.x, forcedChunkPos.z, true);
+        }
+    }
+
+    private void releaseForcedChunk() {
+        if (forcedChunkPos != null && this.getWorld() instanceof ServerWorld serverWorld) {
+            serverWorld.setChunkForced(forcedChunkPos.x, forcedChunkPos.z, false);
+            forcedChunkPos = null;
+        }
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        releaseForcedChunk();
+        super.remove(reason);
     }
 
     private void configurePhase(int phaseNumber, float maxHp, float currentHp) {
@@ -165,6 +202,7 @@ public class SombraVorazEntity extends HostileEntity {
         super.tick();
 
         if (!this.getWorld().isClient) {
+            updateForcedChunk();
             cleanupDeadMinions();
 
             float safeMax = Math.max(1.0f, this.phaseMaxHealth);
