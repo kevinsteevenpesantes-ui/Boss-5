@@ -56,7 +56,7 @@ public class ConsumedDarkSkeletonModel extends EntityModel<LivingEntityRenderSta
         float swing = state.limbSwing;
         float amount = state.limbAmplitude;
 
-        this.head.yaw = state.relativeHeadYaw * MathHelper.RADIANS_PER_DEGREE;
+        this.head.yaw = 0.0f;
         this.head.pitch = state.pitch * MathHelper.RADIANS_PER_DEGREE;
 
         this.rightLeg.pitch = MathHelper.cos(swing * 1.2f) * 1.3f * amount;
