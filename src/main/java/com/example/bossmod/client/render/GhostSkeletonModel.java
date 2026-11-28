@@ -83,7 +83,7 @@ public class GhostSkeletonModel extends EntityModel<LivingEntityRenderState> {
     public void setAngles(LivingEntityRenderState state) {
         super.setAngles(state);
         float age = state.age;
-        this.head.yaw = state.yaw * MathHelper.RADIANS_PER_DEGREE;
+        this.head.yaw = state.relativeHeadYaw * MathHelper.RADIANS_PER_DEGREE;
         this.head.pitch = state.pitch * MathHelper.RADIANS_PER_DEGREE;
 
         this.rightArm.pitch = -1.1f + MathHelper.sin(age * 0.25f) * 0.15f;
