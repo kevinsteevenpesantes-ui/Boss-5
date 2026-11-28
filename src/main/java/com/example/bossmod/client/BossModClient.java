@@ -23,6 +23,7 @@ public class BossModClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         EntityModelLayerRegistry.registerModelLayer(SombraVorazModel.LAYER_LOCATION, SombraVorazModel::getTexturedModelData);
+        EntityModelLayerRegistry.registerModelLayer(MiniBossOscuroModel.LAYER_LOCATION, MiniBossOscuroModel::getTexturedModelData);
         EntityModelLayerRegistry.registerModelLayer(CONSUMED_SKELETON_LAYER, ConsumedDarkSkeletonModel::getTexturedModelData);
         EntityModelLayerRegistry.registerModelLayer(DARK_SKELETON_LAYER, ConsumedDarkSkeletonModel::getTexturedModelData);
         EntityModelLayerRegistry.registerModelLayer(GHOST_SKELETON_LAYER, GhostSkeletonModel::getTexturedModelData);
