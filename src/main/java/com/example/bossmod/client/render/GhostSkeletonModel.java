@@ -87,4 +87,10 @@ public class GhostSkeletonModel extends EntityModel<LivingEntityRenderState> {
         this.head.pitch = state.pitch * MathHelper.RADIANS_PER_DEGREE;
 
         this.rightArm.pitch = -1.1f + MathHelper.sin(age * 0.28f) * 0.18f;
-        this.
+        this.leftArm.pitch = -0.8f + MathHelper.cos(age * 0.28f) * 0.18f;
+
+        this.tail1.pitch = 0.25f + MathHelper.sin(age * 0.22f) * 0.14f;
+        this.tail2.pitch = 0.35f + MathHelper.sin(age * 0.22f - 0.7f) * 0.18f;
+        this.tail3.pitch = 0.45f + MathHelper.sin(age * 0.22f - 1.4f) * 0.22f;
+    }
+}
