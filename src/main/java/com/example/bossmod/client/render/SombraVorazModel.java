@@ -120,8 +120,8 @@ public class SombraVorazModel extends EntityModel<SombraVorazRenderState> {
         resetModelTransforms();
 
         float age = state.age;
-        float limbSwing = state.limbSwing;
-        float limbAmount = state.limbAmplitude;
+        float limbSwing = age * 0.65f;
+        float limbAmount = 0.65f;
 
         this.head.yaw = 0.0f;
         this.head.pitch = state.pitch * MathHelper.RADIANS_PER_DEGREE * 0.45f;
@@ -178,27 +178,4 @@ public class SombraVorazModel extends EntityModel<SombraVorazRenderState> {
             this.armL.pitch = -2.35f * lift;
             this.armR.roll = 0.42f * lift;
             this.armL.roll = -0.42f * lift;
-        } else if (anim == SombraVorazEntity.ANIM_EXHAUSTED || state.exhausted) {
-            float pant = MathHelper.sin(age * 0.28f);
-            this.body.pitch = 0.4f + pant * 0.045f;
-            this.head.pitch = 0.48f + pant * 0.065f;
-            this.armR.pitch = 0.38f + pant * 0.055f;
-            this.armL.pitch = 0.45f + pant * 0.055f;
-            this.pauldronR.pitch = 0.32f;
-            this.pauldronL.pitch = 0.32f;
-            this.blade.pitch = 0.28f;
-            this.bladeEdge.pitch = 0.28f;
         }
-    }
-
-    private void resetModelTransforms() {
-        for (ModelPart part : List.of(
-                root, legR, legL, body, robe, pauldronR, pauldronL,
-                head, browCrest, horns, hornSpikes, armR, armL, blade, bladeEdge
-        )) {
-            part.pitch = 0.0f;
-            part.yaw = 0.0f;
-            part.roll = 0.0f;
-        }
-    }
-}
