@@ -251,6 +251,3 @@ public class MiniBossOscuroModel extends EntityModel<BipedEntityRenderState> {
         this.leftArm.pitch = swing * 0.6F;
     }
 }
-```[cite: 7, 8]
-
-Pégalo en `src/main/java/com/example/bossmod/client/render/MiniBossOscuroModel.java`, haz *commit* y revisa el resultado de `gradle build --no-daemon`[cite: 9, 10]. Si el compilador señala algún método o campo en concreto, pégalo aquí y lo ajustamos.
