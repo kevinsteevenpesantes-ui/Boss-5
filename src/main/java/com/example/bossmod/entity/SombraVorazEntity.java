@@ -37,10 +37,6 @@ public class SombraVorazEntity extends HostileEntity {
     public static final double RANGED_RADIUS = 300.0;
     public static final float DAMAGE_MULTIPLIER = 3.0f;
 
-    // 1 corazon = 2.0 puntos de vida:
-    // Fase 1 = 3,000 corazones (6,000 HP)
-    // Fase 2 = 7,000 corazones (14,000 HP)
-    // Fase 3 = 18,000 corazones (36,000 HP)
     public static final float PHASE_1_MAX_HP = 3000.0f * 2.0f;
     public static final float PHASE_2_MAX_HP = 7000.0f * 2.0f;
     public static final float PHASE_3_MAX_HP = 18000.0f * 2.0f;
@@ -215,6 +211,10 @@ public class SombraVorazEntity extends HostileEntity {
 
     @Override
     public boolean damage(ServerWorld world, DamageSource source, float amount) {
+        Entity attacker = source.getAttacker();
+        if (attacker instanceof LivingEntity && !(attacker instanceof PlayerEntity)) {
+            return false;
+        }
         if (amount <= 0.0f) {
             return false;
         }
@@ -277,7 +277,7 @@ public class SombraVorazEntity extends HostileEntity {
         setExhausted(true);
     }
 
-    private <T extends HostileEntity> void spawnMinionBatch(ServerWorld world, EntityType<T> type, int count) {
+    private <T HostileEntity extends> void spawnMinionBatch(ServerWorld world, EntityType<T> type, int count) {
         for (int i = 0; i < count; i++) {
             double angle = (2.0 * Math.PI * i) / count + this.random.nextDouble() * 0.3;
             double radius = 5.0 + this.random.nextDouble() * 20.0;
@@ -307,7 +307,7 @@ public class SombraVorazEntity extends HostileEntity {
         List<LivingEntity> targets = serverWorld.getEntitiesByClass(
                 LivingEntity.class,
                 box,
-                e -> e != this && e.isAlive() && !spawnedMinionIds.contains(e.getUuid())
+                e -> e != this && e.isAlive() && e instanceof PlayerEntity
         );
 
         float baseDamage = (float) this.getAttributeValue(EntityAttributes.ATTACK_DAMAGE);
