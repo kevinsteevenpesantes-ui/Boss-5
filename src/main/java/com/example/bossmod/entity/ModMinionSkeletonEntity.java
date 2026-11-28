@@ -1,42 +1,27 @@
-package com.example.bossmod.client.render;
+package com.example.bossmod.entity;
 
-import com.example.bossmod.entity.ModMinionSkeletonEntity;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.MobEntityRenderer;
-import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.attribute.DefaultAttributeContainer;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.world.World;
 
-public class MinionSkeletonRenderer<M extends EntityModel<LivingEntityRenderState>>
-        extends MobEntityRenderer<ModMinionSkeletonEntity, LivingEntityRenderState, M> {
+public class ModMinionSkeletonEntity extends HostileEntity {
 
-    private final Identifier texture;
-    private final boolean ghost;
+    public ModMinionSkeletonEntity(EntityType<? extends HostileEntity> entityType, World world) {
+        super(entityType, world);
+    }
 
-    @SuppressWarnings("unchecked")
-    public MinionSkeletonRenderer(EntityRendererFactory.Context context, EntityModelLayer layer, Identifier texture, boolean ghost) {
-        super(context, (M) (ghost ? new GhostSkeletonModel(context.getPart(layer)) : new ConsumedDarkSkeletonModel(context.getPart(layer))), 0.5f);
-        this.texture = texture;
-        this.ghost = ghost;
+    public static DefaultAttributeContainer.Builder createMinionAttributes() {
+        return HostileEntity.createHostileAttributes()
+                .add(EntityAttributes.MAX_HEALTH, 24.0)
+                .add(EntityAttributes.MOVEMENT_SPEED, 0.34)
+                .add(EntityAttributes.ATTACK_DAMAGE, 20.0)
+                .add(EntityAttributes.FOLLOW_RANGE, 32.0);
     }
 
     @Override
-    public LivingEntityRenderState createRenderState() {
-        return new LivingEntityRenderState();
-    }
-
-    @Override
-    protected void scale(LivingEntityRenderState state, MatrixStack matrices) {
-        if (ghost) {
-            float bob = (float) Math.sin(state.age * 0.15f) * 0.08f;
-            matrices.translate(0.0f, -0.15f + bob, 0.0f);
-        }
-    }
-
-    @Override
-    public Identifier getTexture(LivingEntityRenderState state) {
-        return texture;
+    protected void initGoals() {
+        super.initGoals();
     }
 }
