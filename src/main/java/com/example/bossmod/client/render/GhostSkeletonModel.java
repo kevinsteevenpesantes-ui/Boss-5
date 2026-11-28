@@ -65,4 +65,26 @@ public class GhostSkeletonModel extends EntityModel<LivingEntityRenderState> {
                 ModelPartBuilder.create().uv(0, 16).cuboid(-3.0f, 0.0f, -1.5f, 6.0f, 5.0f, 3.0f),
                 ModelTransform.pivot(0.0f, 12.0f, 0.0f));
         tail1.addChild("aura_lower",
-                ModelPartBuilder.create().uv(32, 32).cuboid(-4.0f, 0.0f, -2
+                ModelPartBuilder.create().uv(32, 32).cuboid(-4.0f, 0.0f, -2.0f, 8.0f, 6.0f, 4.0f, new Dilation(1.0f)),
+                ModelTransform.NONE);
+
+        ModelPartData tail2 = root.addChild("tail_2",
+                ModelPartBuilder.create().uv(0, 24).cuboid(-2.0f, 0.0f, -1.0f, 4.0f, 4.0f, 2.0f),
+                ModelTransform.pivot(0.0f, 17.0f, 0.0f));
+
+        root.addChild("tail_3",
+                ModelPartBuilder.create().uv(0, 32).cuboid(-1.0f, 0.0f, -0.5f, 2.0f, 3.0f, 1.0f),
+                ModelTransform.pivot(0.0f, 21.0f, 0.0f));
+
+        return TexturedModelData.of(modelData, 64, 64);
+    }
+
+    @Override
+    public void setAngles(LivingEntityRenderState state) {
+        super.setAngles(state);
+        float age = state.age;
+        this.head.yaw = 0.0f;
+        this.head.pitch = state.pitch * MathHelper.RADIANS_PER_DEGREE;
+
+        this.rightArm.pitch = -1.1f + MathHelper.sin(age * 0.28f) * 0.18f;
+        this.
