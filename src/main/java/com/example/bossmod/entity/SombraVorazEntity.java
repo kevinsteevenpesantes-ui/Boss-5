@@ -8,7 +8,10 @@ import net.minecraft.entity.ai.goal.ActiveTargetGoal;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.entity.ai.goal.LookAroundGoal;
 import net.minecraft.entity.ai.goal.LookAtEntityGoal;
+import net.minecraft.entity.attribute.ClampedEntityAttribute;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
+import net.minecraft.entity.attribute.EntityAttribute;
+import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.boss.BossBar;
 import net.minecraft.entity.boss.ServerBossBar;
@@ -20,6 +23,7 @@ import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvents;
@@ -76,6 +80,33 @@ public class SombraVorazEntity extends HostileEntity {
     public SombraVorazEntity(EntityType<? extends HostileEntity> entityType, World world) {
         super(entityType, world);
         this.experiencePoints = 10000;
+        unlockMaxHealthAttribute();
+        this.setHealth(PHASE_1_MAX_HP);
+    }
+
+    private void unlockMaxHealthAttribute() {
+        EntityAttributeInstance maxHealthInst = this.getAttributeInstance(EntityAttributes.MAX_HEALTH);
+        if (maxHealthInst != null) {
+            RegistryEntry<EntityAttribute> entry = maxHealthInst.getAttribute();
+            if (entry.value() instanceof ClampedEntityAttribute clamped) {
+                try {
+                    var field = ClampedEntityAttribute.class.getDeclaredField("maxValue");
+                    field.setAccessible(true);
+                    field.setDouble(clamped, 100000.0);
+                } catch (Exception ignored) {
+                }
+            }
+            maxHealthInst.setBaseValue(PHASE_1_MAX_HP);
+        }
+    }
+
+    private void setPhaseHealth(float targetMaxHp) {
+        unlockMaxHealthAttribute();
+        EntityAttributeInstance maxHealthInst = this.getAttributeInstance(EntityAttributes.MAX_HEALTH);
+        if (maxHealthInst != null) {
+            maxHealthInst.setBaseValue(targetMaxHp);
+        }
+        this.setHealth(targetMaxHp);
     }
 
     public static DefaultAttributeContainer.Builder createBossAttributes() {
@@ -161,7 +192,7 @@ public class SombraVorazEntity extends HostileEntity {
             this.bossBar.setPercent(Math.max(0.0f, Math.min(1.0f, this.getHealth() / this.getMaxHealth())));
             this.bossBar.setName(Text.literal(
                     Text.translatable("entity.bossmod.sombra_voraz").getString()
-                            + " [Fase " + getPhase() + " - " + (int) heartsRemaining + " HP]"
+                            + " [Fase " + getPhase() + " - " + (int) heartsRemaining + " corazones]"
                             + (isExhausted() ? " - Cansado (" + spawnedMinionIds.size() + " esbirros)" : "")
             ));
 
@@ -214,8 +245,7 @@ public class SombraVorazEntity extends HostileEntity {
     private void enterPhase2() {
         phase2Reached = true;
         this.dataTracker.set(PHASE, 2);
-        Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MAX_HEALTH)).setBaseValue(PHASE_2_MAX_HP);
-        this.setHealth(PHASE_2_MAX_HP);
+        setPhaseHealth(PHASE_2_MAX_HP);
         Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED)).setBaseValue(0.43);
         this.playSound(SoundEvents.ENTITY_WITHER_SPAWN, 2.5f, 0.75f);
     }
@@ -223,8 +253,7 @@ public class SombraVorazEntity extends HostileEntity {
     private void enterPhase3() {
         phase3Reached = true;
         this.dataTracker.set(PHASE, 3);
-        Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MAX_HEALTH)).setBaseValue(PHASE_3_MAX_HP);
-        this.setHealth(PHASE_3_MAX_HP);
+        setPhaseHealth(PHASE_3_MAX_HP);
         Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED)).setBaseValue(0.49);
         this.playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 2.5f, 0.65f);
     }
@@ -339,7 +368,18 @@ public class SombraVorazEntity extends HostileEntity {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.dataTracker.set(PHASE, Math.max(1, nbt.getInt("Phase")));
+        int loadedPhase = Math.max(1, nbt.getInt("Phase"));
+        this.dataTracker.set(PHASE, loadedPhase);
+        if (loadedPhase == 3) {
+            phase2Reached = true;
+            phase3Reached = true;
+            setPhaseHealth(PHASE_3_MAX_HP);
+        } else if (loadedPhase == 2) {
+            phase2Reached = true;
+            setPhaseHealth(PHASE_2_MAX_HP);
+        } else {
+            setPhaseHealth(PHASE_1_MAX_HP);
+        }
         setExhausted(nbt.getBoolean("Exhausted"));
         this.attackCooldown = nbt.getInt("AttackCooldown");
         this.summonCooldown = nbt.getInt("SummonCooldown");
@@ -397,3 +437,247 @@ public class SombraVorazEntity extends HostileEntity {
         }
     }
 }
+```[cite: 11]
+
+---
+
+#### 2. `ConsumedSkeletonEntity.java`, `DarkSkeletonEntity.java` y `GhostSkeletonEntity.java`
+
+```java
+package com.example.bossmod.entity;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.ai.RangedAttackMob;
+import net.minecraft.entity.ai.goal.ProjectileAttackGoal;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.ArrowEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+
+public class ConsumedSkeletonEntity extends ModMinionSkeletonEntity implements RangedAttackMob {
+
+    // Daño fuerte tipo pillager/vindicator al sacar el hacha de cerca
+    public static final float AXE_PILLAGER_DAMAGE = 14.0f;
+    private static final double AXE_SWITCH_DISTANCE_SQ = 6.0 * 6.0;
+
+    public ConsumedSkeletonEntity(EntityType<? extends HostileEntity> entityType, World world) {
+        super(entityType, world);
+        this.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
+    }
+
+    @Override
+    protected void initGoals() {
+        super.initGoals();
+        this.goalSelector.add(1, new ProjectileAttackGoal(this, 1.4, 16, 32.0f));
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.getWorld().isClient) return;
+
+        LivingEntity target = this.getTarget();
+        if (target instanceof PlayerEntity player && player.isAlive()) {
+            double distSq = this.squaredDistanceTo(target);
+            if (distSq <= AXE_SWITCH_DISTANCE_SQ) {
+                if (!this.getMainHandStack().isOf(Items.IRON_AXE)) {
+                    this.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_AXE));
+                }
+            } else if (!this.getMainHandStack().isOf(Items.CROSSBOW)) {
+                this.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
+            }
+        }
+    }
+
+    @Override
+    public void shootAt(LivingEntity target, float pullProgress) {
+        if (!(this.getWorld() instanceof ServerWorld serverWorld)) return;
+        if (this.squaredDistanceTo(target) <= AXE_SWITCH_DISTANCE_SQ) return;
+
+        Vec3d origin = new Vec3d(this.getX(), this.getEyeY() - 0.1, this.getZ());
+        Vec3d toTarget = target.getEyePos().subtract(origin);
+        double dist = toTarget.length();
+        // Trayectoria directa con compensación mínima de gravedad para que la ballesta no falle
+        Vec3d aim = toTarget.add(0.0, dist * dist * 0.0012, 0.0).normalize();
+
+        ArrowEntity bolt = new ArrowEntity(serverWorld, this, new ItemStack(Items.ARROW), null);
+        bolt.setPosition(origin);
+        bolt.setVelocity(aim.x * 3.5, aim.y * 3.5, aim.z * 3.5);
+        bolt.setDamage(9.0);
+        bolt.addEffect(new StatusEffectInstance(StatusEffects.WITHER, 240, 1));
+        serverWorld.spawnEntity(bolt);
+    }
+
+    private void applyFastWither(LivingEntity target) {
+        // Wither más rápido y duradero (12s = 240 ticks, amplificador 1)
+        target.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER, 240, 1));
+    }
+
+    @Override
+    public boolean tryAttack(ServerWorld world, Entity target) {
+        if (!(target instanceof PlayerEntity player)) {
+            return false;
+        }
+        boolean hit = player.damage(world, world.getDamageSources().mobAttack(this), AXE_PILLAGER_DAMAGE);
+        if (hit) {
+            applyFastWither(player);
+            this.onAttacking(player);
+        }
+        return hit;
+    }
+}
+```[cite: 5]
+
+```java
+package com.example.bossmod.entity;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.ai.RangedAttackMob;
+import net.minecraft.entity.ai.goal.ProjectileAttackGoal;
+import net.minecraft.entity.attribute.DefaultAttributeContainer;
+import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.ArrowEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+
+public class DarkSkeletonEntity extends ModMinionSkeletonEntity implements RangedAttackMob {
+
+    public DarkSkeletonEntity(EntityType<? extends HostileEntity> entityType, World world) {
+        super(entityType, world);
+        this.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+    }
+
+    public static DefaultAttributeContainer.Builder createDarkSkeletonAttributes() {
+        return createMinionAttributes()
+                .add(EntityAttributes.MOVEMENT_SPEED, 0.62);
+    }
+
+    @Override
+    protected void initGoals() {
+        super.initGoals();
+        this.goalSelector.add(1, new ProjectileAttackGoal(this, 1.65, 14, 32.0f));
+    }
+
+    @Override
+    public void shootAt(LivingEntity target, float pullProgress) {
+        if (!(this.getWorld() instanceof ServerWorld serverWorld)) return;
+
+        Vec3d origin = new Vec3d(this.getX(), this.getEyeY() - 0.1, this.getZ());
+        Vec3d toTarget = target.getEyePos().subtract(origin);
+        double dist = toTarget.length();
+        Vec3d aim = toTarget.add(0.0, dist * dist * 0.0018, 0.0).normalize();
+
+        ArrowEntity arrow = new ArrowEntity(serverWorld, this, new ItemStack(Items.ARROW), null);
+        arrow.setPosition(origin);
+        arrow.setVelocity(aim.x * 3.1, aim.y * 3.1, aim.z * 3.1);
+        arrow.setDamage(8.0);
+        arrow.addEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 120, 1));
+        serverWorld.spawnEntity(arrow);
+    }
+
+    @Override
+    public boolean tryAttack(ServerWorld world, Entity target) {
+        if (!(target instanceof PlayerEntity player)) {
+            return false;
+        }
+        boolean hit = super.tryAttack(world, player);
+        if (hit) {
+            player.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 120, 1));
+        }
+        return hit;
+    }
+}
+```[cite: 6]
+
+```java
+package com.example.bossmod.entity;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.mob.HostileEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+
+public class GhostSkeletonEntity extends ModMinionSkeletonEntity {
+
+    // 2 corazones por golpe = 4.0f de daño; levitación leve de 0.5 segundos = 10 ticks
+    public static final float GHOST_SWORD_DAMAGE = 4.0f;
+    public static final int LIGHT_LEVITATION_TICKS = 10;
+
+    public GhostSkeletonEntity(EntityType<? extends HostileEntity> entityType, World world) {
+        super(entityType, world);
+        this.noClip = true;
+        this.setNoGravity(true);
+        this.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+    }
+
+    @Override
+    public void tickMovement() {
+        this.noClip = true;
+        this.setNoGravity(true);
+        super.tickMovement();
+
+        PlayerEntity nearestPlayer = this.getWorld().getClosestPlayer(this, 80.0);
+        if (nearestPlayer != null && nearestPlayer.isAlive() && !nearestPlayer.isSpectator()) {
+            this.setTarget(nearestPlayer);
+            Vec3d toPlayer = nearestPlayer.getEyePos().subtract(this.getPos());
+            double len = toPlayer.length();
+            if (len > 0.05) {
+                Vec3d dir = toPlayer.multiply(1.0 / len);
+                double speed = 0.45;
+                this.setVelocity(dir.x * speed, dir.y * speed, dir.z * speed);
+                this.velocityModified = true;
+                this.getLookControl().lookAt(nearestPlayer, 60.0f, 60.0f);
+            }
+        }
+    }
+
+    @Override
+    public boolean tryAttack(ServerWorld world, Entity target) {
+        if (!(target instanceof PlayerEntity player)) {
+            return false;
+        }
+        boolean hit = player.damage(world, world.getDamageSources().mobAttack(this), GHOST_SWORD_DAMAGE);
+        if (hit) {
+            player.addStatusEffect(new StatusEffectInstance(StatusEffects.LEVITATION, LIGHT_LEVITATION_TICKS, 0, false, false));
+            this.onAttacking(player);
+        }
+        return hit;
+    }
+}
+```[cite: 7]
+
+---
+
+### Cómo aplicarlo sin errores en GitHub
+
+1. Reemplaza el contenido de `SombraVorazEntity.java`, `ConsumedSkeletonEntity.java`, `DarkSkeletonEntity.java` y `GhostSkeletonEntity.java` borrando primero todo el contenido anterior de cada archivo antes de pegar[cite: 5, 6, 7, 11].
+2. Haz clic en **Commit changes...** y espera a que termine el build en **Actions**.
+
+¿Al subir estos cuatro archivos ya compila en verde y se reflejan en el juego?
