@@ -1,4 +1,4 @@
-package com.example.bossmod;
+package com.example.bossmod.entity;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
