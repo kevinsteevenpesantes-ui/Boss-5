@@ -53,65 +53,69 @@ public class SombraVorazModel extends EntityModel<SombraVorazRenderState> {
     public static TexturedModelData getTexturedModelData() {
         ModelData modelData = new ModelData();
         ModelPartData rootData = modelData.getRoot();
-        float s = 0.0625f;
 
+        // Piernas gruesas y firmes
         rootData.addChild("leg_r",
-                ModelPartBuilder.create().uv(0, 64).cuboid(-44 * s, -128 * s, -20 * s, 34 * s, 128 * s, 40 * s),
-                ModelTransform.pivot(-27 * s, 128 * s, 0));
+                ModelPartBuilder.create().uv(0, 64).cuboid(-7.0f, -16.0f, -7.0f, 14.0f, 16.0f, 14.0f),
+                ModelTransform.pivot(-8.5f, 24.0f, 0.0f));
 
         rootData.addChild("leg_l",
-                ModelPartBuilder.create().uv(0, 64).cuboid(10 * s, -128 * s, -20 * s, 34 * s, 128 * s, 40 * s),
-                ModelTransform.pivot(27 * s, 128 * s, 0));
+                ModelPartBuilder.create().uv(0, 64).mirrored().cuboid(-7.0f, -16.0f, -7.0f, 14.0f, 16.0f, 14.0f),
+                ModelTransform.pivot(8.5f, 24.0f, 0.0f));
 
+        // Torso robusto y ancho
         ModelPartData bodyData = rootData.addChild("body",
                 ModelPartBuilder.create(),
-                ModelTransform.pivot(0, 128 * s, 0));
+                ModelTransform.pivot(0.0f, 8.0f, 0.0f));
 
         bodyData.addChild("robe",
-                ModelPartBuilder.create().uv(0, 36).cuboid(-60 * s, -38 * s, -34 * s, 120 * s, 158 * s, 68 * s),
-                ModelTransform.pivot(0, 0, 0));
+                ModelPartBuilder.create().uv(0, 32).cuboid(-16.0f, -18.0f, -11.0f, 32.0f, 20.0f, 22.0f),
+                ModelTransform.pivot(0.0f, 0.0f, 0.0f));
 
+        // Hombreras masivas
         bodyData.addChild("shoulder_pauldron_r",
-                ModelPartBuilder.create().uv(36, 36).cuboid(-106 * s, 0, -30 * s, 52 * s, 36 * s, 60 * s),
-                ModelTransform.pivot(-78 * s, 96 * s, 0));
+                ModelPartBuilder.create().uv(56, 32).cuboid(-14.0f, -6.0f, -12.0f, 16.0f, 12.0f, 24.0f),
+                ModelTransform.pivot(-16.0f, -15.0f, 0.0f));
 
         bodyData.addChild("shoulder_pauldron_l",
-                ModelPartBuilder.create().uv(36, 36).cuboid(54 * s, 0, -30 * s, 52 * s, 36 * s, 60 * s),
-                ModelTransform.pivot(78 * s, 96 * s, 0));
+                ModelPartBuilder.create().uv(56, 32).mirrored().cuboid(-2.0f, -6.0f, -12.0f, 16.0f, 12.0f, 24.0f),
+                ModelTransform.pivot(16.0f, -15.0f, 0.0f));
 
+        // Cabeza imponente con cresta y cuernos
         ModelPartData headData = bodyData.addChild("head",
-                ModelPartBuilder.create().uv(0, 0).cuboid(-34 * s, -6 * s, -44 * s, 68 * s, 56 * s, 70 * s),
-                ModelTransform.pivot(0, 120 * s, -16 * s));
+                ModelPartBuilder.create().uv(0, 0).cuboid(-8.0f, -14.0f, -10.0f, 16.0f, 14.0f, 16.0f),
+                ModelTransform.pivot(0.0f, -18.0f, -2.0f));
 
         headData.addChild("brow_crest",
-                ModelPartBuilder.create().uv(0, 17).cuboid(-40 * s, 28 * s, -48 * s, 80 * s, 16 * s, 20 * s),
+                ModelPartBuilder.create().uv(64, 0).cuboid(-9.0f, -16.0f, -12.0f, 18.0f, 5.0f, 6.0f),
                 ModelTransform.NONE);
 
         headData.addChild("horns",
-                ModelPartBuilder.create().uv(0, 17).cuboid(-112 * s, 30 * s, -30 * s, 224 * s, 42 * s, 32 * s),
+                ModelPartBuilder.create().uv(64, 12).cuboid(-24.0f, -22.0f, -5.0f, 48.0f, 9.0f, 8.0f),
                 ModelTransform.NONE);
 
         headData.addChild("horn_spikes",
-                ModelPartBuilder.create().uv(0, 17).cuboid(-124 * s, 46 * s, -22 * s, 248 * s, 18 * s, 16 * s),
+                ModelPartBuilder.create().uv(64, 24).cuboid(-28.0f, -25.0f, -3.0f, 56.0f, 5.0f, 5.0f),
                 ModelTransform.NONE);
 
+        // Brazos pesados y cuchilla colosal
         bodyData.addChild("arm_r",
-                ModelPartBuilder.create().uv(36, 36).cuboid(-98 * s, -122 * s, -24 * s, 40 * s, 130 * s, 48 * s),
-                ModelTransform.pivot(-78 * s, 96 * s, 0));
+                ModelPartBuilder.create().uv(0, 96).cuboid(-11.0f, -2.0f, -7.0f, 12.0f, 22.0f, 14.0f),
+                ModelTransform.pivot(-17.0f, -12.0f, 0.0f));
 
         ModelPartData armLData = bodyData.addChild("arm_l",
-                ModelPartBuilder.create().uv(36, 36).cuboid(58 * s, -122 * s, -24 * s, 40 * s, 130 * s, 48 * s),
-                ModelTransform.pivot(78 * s, 96 * s, 0));
+                ModelPartBuilder.create().uv(0, 96).mirrored().cuboid(-1.0f, -2.0f, -7.0f, 12.0f, 22.0f, 14.0f),
+                ModelTransform.pivot(17.0f, -12.0f, 0.0f));
 
         armLData.addChild("blade",
-                ModelPartBuilder.create().uv(16, 64).cuboid(60 * s, -240 * s, -18 * s, 36 * s, 122 * s, 36 * s),
+                ModelPartBuilder.create().uv(56, 72).cuboid(3.0f, -24.0f, -4.0f, 7.0f, 34.0f, 8.0f),
                 ModelTransform.NONE);
 
         armLData.addChild("blade_edge",
-                ModelPartBuilder.create().uv(16, 64).cuboid(66 * s, -258 * s, -10 * s, 24 * s, 20 * s, 20 * s),
+                ModelPartBuilder.create().uv(88, 72).cuboid(4.5f, -32.0f, -2.5f, 4.0f, 10.0f, 5.0f),
                 ModelTransform.NONE);
 
-        return TexturedModelData.of(modelData, 64, 128);
+        return TexturedModelData.of(modelData, 128, 128);
     }
 
     @Override
@@ -120,74 +124,82 @@ public class SombraVorazModel extends EntityModel<SombraVorazRenderState> {
         resetModelTransforms();
 
         float age = state.age;
-        float limbSwing = age * 0.65f;
-        float limbAmount = 0.65f;
+        float limbSwing = age * 0.75f;
+        float limbAmount = state.exhausted ? 0.0f : 0.85f;
 
         this.head.yaw = 0.0f;
         this.head.pitch = state.pitch * MathHelper.RADIANS_PER_DEGREE * 0.45f;
 
-        float breath = MathHelper.sin(age * 0.14f);
-        this.robe.pitch = breath * 0.035f;
-        this.robe.roll = MathHelper.cos(age * 0.09f) * 0.03f;
-        this.horns.roll = breath * 0.045f;
-        this.hornSpikes.roll = -breath * 0.045f;
-        this.browCrest.pitch = -breath * 0.035f;
+        // Respiración amenazante y oscilación de cuernos/capa
+        float breath = MathHelper.sin(age * 0.16f);
+        this.robe.pitch = breath * 0.045f;
+        this.robe.roll = MathHelper.cos(age * 0.11f) * 0.035f;
+        this.horns.roll = breath * 0.055f;
+        this.hornSpikes.roll = -breath * 0.055f;
+        this.browCrest.pitch = -breath * 0.04f;
 
-        this.legR.pitch = MathHelper.cos(limbSwing * 0.75f) * 1.15f * limbAmount;
-        this.legL.pitch = MathHelper.cos(limbSwing * 0.75f + MathHelper.PI) * 1.15f * limbAmount;
-        this.armR.pitch = MathHelper.cos(limbSwing * 0.75f + MathHelper.PI) * 0.6f * limbAmount;
-        this.armL.pitch = MathHelper.cos(limbSwing * 0.75f) * 0.6f * limbAmount;
-        this.pauldronR.pitch = this.armR.pitch * 0.7f;
-        this.pauldronL.pitch = this.armL.pitch * 0.7f;
+        // Zancada pesada
+        this.legR.pitch = MathHelper.cos(limbSwing * 0.8f) * 1.1f * limbAmount;
+        this.legL.pitch = MathHelper.cos(limbSwing * 0.8f + MathHelper.PI) * 1.1f * limbAmount;
+        this.armR.pitch = MathHelper.cos(limbSwing * 0.8f + MathHelper.PI) * 0.65f * limbAmount;
+        this.armL.pitch = MathHelper.cos(limbSwing * 0.8f) * 0.65f * limbAmount;
+        this.pauldronR.pitch = this.armR.pitch * 0.65f;
+        this.pauldronL.pitch = this.armL.pitch * 0.65f;
 
         int anim = state.animState;
-        float progress = 1.0f - MathHelper.clamp(state.animTicks / 12.0f, 0.0f, 1.0f);
+        float progress = 1.0f - MathHelper.clamp(state.animTicks / 10.0f, 0.0f, 1.0f);
 
         if (anim == SombraVorazEntity.ANIM_MELEE_CLEAVE) {
-            if (progress < 0.3f) {
-                float p = progress / 0.3f;
-                this.body.yaw = -0.7f * p;
-                this.armL.pitch = -1.7f * p;
-                this.blade.roll = 0.55f * p;
-                this.bladeEdge.roll = 0.55f * p;
-                this.armR.pitch = 0.5f * p;
+            if (progress < 0.35f) {
+                float p = progress / 0.35f;
+                this.body.yaw = -0.85f * p;
+                this.body.pitch = -0.15f * p;
+                this.armL.pitch = -2.1f * p;
+                this.armR.pitch = 0.65f * p;
+                this.blade.roll = 0.65f * p;
+                this.bladeEdge.roll = 0.65f * p;
             } else {
-                float p = (progress - 0.3f) / 0.7f;
+                float p = (progress - 0.35f) / 0.65f;
                 float swing = MathHelper.sin(p * MathHelper.PI);
-                this.body.yaw = MathHelper.lerp(swing, -0.7f, 0.9f);
-                this.body.pitch = 0.28f * swing;
-                this.armL.pitch = MathHelper.lerp(swing, -1.7f, 1.3f);
-                this.blade.roll = -0.45f * swing;
-                this.bladeEdge.roll = -0.45f * swing;
-                this.armR.pitch = -0.55f * swing;
-                this.head.pitch += 0.22f * swing;
+                this.body.yaw = MathHelper.lerp(swing, -0.85f, 1.05f);
+                this.body.pitch = 0.38f * swing;
+                this.armL.pitch = MathHelper.lerp(swing, -2.1f, 1.45f);
+                this.armR.pitch = -0.75f * swing;
+                this.pauldronL.pitch = -0.5f * swing;
+                this.blade.roll = -0.55f * swing;
+                this.bladeEdge.roll = -0.55f * swing;
+                this.head.pitch += 0.25f * swing;
             }
         } else if (anim == SombraVorazEntity.ANIM_RANGED_VOLLEY) {
             float pulse = MathHelper.sin(progress * MathHelper.PI);
-            this.body.pitch = -0.18f * pulse;
-            this.head.pitch = -0.38f * pulse;
-            this.armR.pitch = -1.4f * pulse;
-            this.armL.pitch = -1.4f * pulse;
-            this.pauldronR.pitch = -1.15f * pulse;
-            this.pauldronL.pitch = -1.15f * pulse;
+            this.body.pitch = -0.24f * pulse;
+            this.body.yaw = MathHelper.sin(age * 0.8f) * 0.25f * pulse;
+            this.head.pitch = -0.45f * pulse;
+            this.armR.pitch = -1.65f * pulse;
+            this.armL.pitch = -1.65f * pulse;
+            this.pauldronR.pitch = -1.25f * pulse;
+            this.pauldronL.pitch = -1.25f * pulse;
+            this.horns.roll += 0.12f * pulse;
         } else if (anim == SombraVorazEntity.ANIM_SUMMON) {
             float lift = MathHelper.sin(progress * MathHelper.PI);
-            this.body.pitch = -0.22f * lift;
-            this.head.pitch = -0.48f * lift;
-            this.armR.pitch = -2.35f * lift;
-            this.armL.pitch = -2.35f * lift;
-            this.armR.roll = 0.42f * lift;
-            this.armL.roll = -0.42f * lift;
+            this.body.pitch = -0.28f * lift;
+            this.head.pitch = -0.55f * lift;
+            this.armR.pitch = -2.55f * lift;
+            this.armL.pitch = -2.55f * lift;
+            this.armR.roll = 0.52f * lift;
+            this.armL.roll = -0.52f * lift;
+            this.blade.roll = 0.45f * lift;
+            this.bladeEdge.roll = 0.45f * lift;
         } else if (anim == SombraVorazEntity.ANIM_EXHAUSTED || state.exhausted) {
-            float pant = MathHelper.sin(age * 0.28f);
-            this.body.pitch = 0.4f + pant * 0.045f;
-            this.head.pitch = 0.48f + pant * 0.065f;
-            this.armR.pitch = 0.38f + pant * 0.055f;
-            this.armL.pitch = 0.45f + pant * 0.055f;
-            this.pauldronR.pitch = 0.32f;
-            this.pauldronL.pitch = 0.32f;
-            this.blade.pitch = 0.28f;
-            this.bladeEdge.pitch = 0.28f;
+            float pant = MathHelper.sin(age * 0.32f);
+            this.body.pitch = 0.48f + pant * 0.055f;
+            this.head.pitch = 0.55f + pant * 0.075f;
+            this.armR.pitch = 0.45f + pant * 0.06f;
+            this.armL.pitch = 0.52f + pant * 0.06f;
+            this.pauldronR.pitch = 0.36f;
+            this.pauldronL.pitch = 0.36f;
+            this.blade.pitch = 0.35f;
+            this.bladeEdge.pitch = 0.35f;
         }
     }
 
