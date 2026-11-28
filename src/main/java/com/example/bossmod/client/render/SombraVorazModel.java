@@ -123,7 +123,7 @@ public class SombraVorazModel extends EntityModel<SombraVorazRenderState> {
         float limbSwing = state.limbSwing;
         float limbAmount = state.limbAmplitude;
 
-        this.head.yaw = state.relativeHeadYaw * MathHelper.RADIANS_PER_DEGREE * 0.45f;
+        this.head.yaw = 0.0f;
         this.head.pitch = state.pitch * MathHelper.RADIANS_PER_DEGREE * 0.45f;
 
         float breath = MathHelper.sin(age * 0.14f);
