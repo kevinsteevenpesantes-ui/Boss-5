@@ -1,7 +1,8 @@
-package com.example.bossmod;
+package com.example.bossmod.entity;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.data.DataTracker;
 import net.minecraft.entity.data.TrackedData;
 import net.minecraft.entity.data.TrackedDataHandlerRegistry;
@@ -55,7 +56,7 @@ public class ConsumedZombieEntity extends ZombieEntity {
     @Override
     public boolean tryAttack(ServerWorld world, Entity target) {
         boolean hit = super.tryAttack(world, target);
-        if (hit && target instanceof net.minecraft.entity.LivingEntity living) {
+        if (hit && target instanceof LivingEntity living) {
             if (this.isPurpleVariant()) {
                 living.addStatusEffect(new StatusEffectInstance(StatusEffects.WITHER, 120, 1));
                 living.addStatusEffect(new StatusEffectInstance(StatusEffects.NAUSEA, 120, 0));
