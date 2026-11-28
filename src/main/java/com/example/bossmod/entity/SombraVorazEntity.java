@@ -277,7 +277,7 @@ public class SombraVorazEntity extends HostileEntity {
         setExhausted(true);
     }
 
-    private <T HostileEntity extends> void spawnMinionBatch(ServerWorld world, EntityType<T> type, int count) {
+    private <T extends HostileEntity> void spawnMinionBatch(ServerWorld world, EntityType<T> type, int count) {
         for (int i = 0; i < count; i++) {
             double angle = (2.0 * Math.PI * i) / count + this.random.nextDouble() * 0.3;
             double radius = 5.0 + this.random.nextDouble() * 20.0;
