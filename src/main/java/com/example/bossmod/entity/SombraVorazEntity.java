@@ -37,6 +37,10 @@ public class SombraVorazEntity extends HostileEntity {
     public static final double RANGED_RADIUS = 300.0;
     public static final float DAMAGE_MULTIPLIER = 3.0f;
 
+    // 1 corazón = 2.0 puntos de vida:
+    // Fase 1 = 3,000 corazones (6,000 HP)
+    // Fase 2 = 7,000 corazones (14,000 HP)
+    // Fase 3 = 18,000 corazones (36,000 HP)
     public static final float PHASE_1_MAX_HP = 3000.0f * 2.0f;
     public static final float PHASE_2_MAX_HP = 7000.0f * 2.0f;
     public static final float PHASE_3_MAX_HP = 18000.0f * 2.0f;
@@ -71,17 +75,17 @@ public class SombraVorazEntity extends HostileEntity {
 
     public SombraVorazEntity(EntityType<? extends HostileEntity> entityType, World world) {
         super(entityType, world);
-        this.experiencePoints = 5000;
+        this.experiencePoints = 10000;
     }
 
     public static DefaultAttributeContainer.Builder createBossAttributes() {
         return HostileEntity.createHostileAttributes()
                 .add(EntityAttributes.MAX_HEALTH, PHASE_1_MAX_HP)
                 .add(EntityAttributes.ATTACK_DAMAGE, 21.0 * DAMAGE_MULTIPLIER)
-                .add(EntityAttributes.MOVEMENT_SPEED, 0.36)
+                .add(EntityAttributes.MOVEMENT_SPEED, 0.38)
                 .add(EntityAttributes.FOLLOW_RANGE, RANGED_RADIUS)
-                .add(EntityAttributes.KNOCKBACK_RESISTANCE, 0.95)
-                .add(EntityAttributes.ARMOR, 18.0);
+                .add(EntityAttributes.KNOCKBACK_RESISTANCE, 1.0)
+                .add(EntityAttributes.ARMOR, 22.0);
     }
 
     @Override
@@ -151,12 +155,14 @@ public class SombraVorazEntity extends HostileEntity {
         super.tick();
 
         if (!this.getWorld().isClient) {
-            updatePhaseProgression();
             cleanupDeadMinions();
 
+            float heartsRemaining = Math.max(0.0f, this.getHealth() / 2.0f);
             this.bossBar.setPercent(Math.max(0.0f, Math.min(1.0f, this.getHealth() / this.getMaxHealth())));
             this.bossBar.setName(Text.literal(
-                    Text.translatable("entity.bossmod.sombra_voraz").getString() + " [Fase " + getPhase() + "]"
+                    Text.translatable("entity.bossmod.sombra_voraz").getString()
+                            + " [Fase " + getPhase() + " - " + (int) heartsRemaining + " ❤]"
+                            + (isExhausted() ? " - Cansado (" + spawnedMinionIds.size() + " esbirros)" : "")
             ));
 
             if (isExhausted()) {
@@ -167,7 +173,7 @@ public class SombraVorazEntity extends HostileEntity {
                 }
                 if (spawnedMinionIds.isEmpty()) {
                     setExhausted(false);
-                    summonCooldown = 220;
+                    summonCooldown = 200;
                 }
             } else {
                 if (attackCooldown > 0) attackCooldown--;
@@ -181,33 +187,46 @@ public class SombraVorazEntity extends HostileEntity {
                 int movingState = this.getVelocity().horizontalLengthSquared() > 0.0015 ? ANIM_WALK : ANIM_IDLE;
                 this.dataTracker.set(ANIM_STATE, movingState);
             }
-        } else if (isExhausted() && this.age % 3 == 0) {
+        } else if (isExhausted() && this.age % 2 == 0) {
             this.getWorld().addParticle(
                     ParticleTypes.SMOKE,
-                    this.getX() + (this.random.nextDouble() - 0.5) * 3.2,
-                    this.getY() + 1.2 + this.random.nextDouble() * 2.5,
-                    this.getZ() + (this.random.nextDouble() - 0.5) * 3.2,
-                    0.0, 0.03, 0.0
+                    this.getX() + (this.random.nextDouble() - 0.5) * 6.0,
+                    this.getY() + 2.0 + this.random.nextDouble() * 8.0,
+                    this.getZ() + (this.random.nextDouble() - 0.5) * 6.0,
+                    0.0, 0.05, 0.0
             );
         }
     }
 
-    private void updatePhaseProgression() {
-        if (!phase2Reached && this.getHealth() <= this.getMaxHealth() * 0.65f && getPhase() < 2) {
-            phase2Reached = true;
-            this.dataTracker.set(PHASE, 2);
-            Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MAX_HEALTH)).setBaseValue(PHASE_2_MAX_HP);
-            this.setHealth(PHASE_2_MAX_HP);
-            Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED)).setBaseValue(0.41);
-            this.playSound(SoundEvents.ENTITY_WITHER_SPAWN, 2.5f, 0.75f);
-        } else if (!phase3Reached && this.getHealth() <= this.getMaxHealth() * 0.45f && getPhase() < 3) {
-            phase3Reached = true;
-            this.dataTracker.set(PHASE, 3);
-            Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MAX_HEALTH)).setBaseValue(PHASE_3_MAX_HP);
-            this.setHealth(PHASE_3_MAX_HP);
-            Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED)).setBaseValue(0.47);
-            this.playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 2.5f, 0.65f);
+    @Override
+    public boolean damage(ServerWorld world, DamageSource source, float amount) {
+        if (!phase2Reached && getPhase() == 1 && this.getHealth() - amount <= 1.0f) {
+            enterPhase2();
+            return false;
         }
+        if (!phase3Reached && getPhase() == 2 && this.getHealth() - amount <= 1.0f) {
+            enterPhase3();
+            return false;
+        }
+        return super.damage(world, source, amount);
+    }
+
+    private void enterPhase2() {
+        phase2Reached = true;
+        this.dataTracker.set(PHASE, 2);
+        Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MAX_HEALTH)).setBaseValue(PHASE_2_MAX_HP);
+        this.setHealth(PHASE_2_MAX_HP);
+        Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED)).setBaseValue(0.43);
+        this.playSound(SoundEvents.ENTITY_WITHER_SPAWN, 2.5f, 0.75f);
+    }
+
+    private void enterPhase3() {
+        phase3Reached = true;
+        this.dataTracker.set(PHASE, 3);
+        Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MAX_HEALTH)).setBaseValue(PHASE_3_MAX_HP);
+        this.setHealth(PHASE_3_MAX_HP);
+        Objects.requireNonNull(this.getAttributeInstance(EntityAttributes.MOVEMENT_SPEED)).setBaseValue(0.49);
+        this.playSound(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 2.5f, 0.65f);
     }
 
     private void cleanupDeadMinions() {
@@ -222,7 +241,7 @@ public class SombraVorazEntity extends HostileEntity {
         if (!(this.getWorld() instanceof ServerWorld serverWorld)) return;
 
         triggerAnim(ANIM_SUMMON, 20);
-        this.playSound(SoundEvents.ENTITY_EVOKER_PREPARE_SUMMON, 2.2f, 0.8f);
+        this.playSound(SoundEvents.ENTITY_EVOKER_PREPARE_SUMMON, 2.5f, 0.8f);
 
         spawnMinionBatch(serverWorld, ModEntities.CONSUMED_SKELETON, MINIONS_PER_SKELETON_TYPE);
         spawnMinionBatch(serverWorld, ModEntities.DARK_SKELETON, MINIONS_PER_SKELETON_TYPE);
@@ -234,7 +253,7 @@ public class SombraVorazEntity extends HostileEntity {
     private <T extends HostileEntity> void spawnMinionBatch(ServerWorld world, EntityType<T> type, int count) {
         for (int i = 0; i < count; i++) {
             double angle = (2.0 * Math.PI * i) / count + this.random.nextDouble() * 0.3;
-            double radius = 4.0 + this.random.nextDouble() * 16.0;
+            double radius = 5.0 + this.random.nextDouble() * 20.0;
             double sx = this.getX() + Math.cos(angle) * radius;
             double sz = this.getZ() + Math.sin(angle) * radius;
             double sy = this.getY();
@@ -254,10 +273,10 @@ public class SombraVorazEntity extends HostileEntity {
     public void performMeleeSweep(LivingEntity target) {
         if (!(this.getWorld() instanceof ServerWorld serverWorld)) return;
 
-        triggerAnim(ANIM_MELEE_CLEAVE, 8);
-        this.playSound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 2.2f, 0.9f);
+        triggerAnim(ANIM_MELEE_CLEAVE, 7);
+        this.playSound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 2.5f, 0.85f);
 
-        Box box = this.getBoundingBox().expand(MELEE_RADIUS, 12.0, MELEE_RADIUS);
+        Box box = this.getBoundingBox().expand(MELEE_RADIUS, 16.0, MELEE_RADIUS);
         List<LivingEntity> targets = serverWorld.getEntitiesByClass(
                 LivingEntity.class,
                 box,
@@ -266,44 +285,44 @@ public class SombraVorazEntity extends HostileEntity {
 
         float baseDamage = (float) this.getAttributeValue(EntityAttributes.ATTACK_DAMAGE);
         float phaseScale = 1.0f + (getPhase() - 1) * 0.25f;
-        float finalDamage = baseDamage * phaseScale;
+        float finalDamage = baseDamage * phaseScale * DAMAGE_MULTIPLIER;
         DamageSource source = this.getDamageSources().mobAttack(this);
 
         for (LivingEntity victim : targets) {
             if (this.squaredDistanceTo(victim) <= MELEE_RADIUS * MELEE_RADIUS) {
                 victim.damage(serverWorld, source, finalDamage);
-                Vec3d knock = victim.getPos().subtract(this.getPos()).normalize().multiply(1.45);
-                victim.addVelocity(knock.x, 0.45, knock.z);
+                Vec3d knock = victim.getPos().subtract(this.getPos()).normalize().multiply(1.65);
+                victim.addVelocity(knock.x, 0.55, knock.z);
                 victim.velocityModified = true;
             }
         }
 
-        for (int i = -10; i <= 10; i++) {
-            double rad = Math.toRadians(this.getYaw() + i * 8.0);
-            double px = this.getX() - Math.sin(rad) * 5.0;
-            double pz = this.getZ() + Math.cos(rad) * 5.0;
-            serverWorld.spawnParticles(ParticleTypes.SWEEP_ATTACK, px, this.getY() + 2.0, pz, 1, 0, 0, 0, 0);
+        for (int i = -12; i <= 12; i++) {
+            double rad = Math.toRadians(this.getYaw() + i * 7.5);
+            double px = this.getX() - Math.sin(rad) * 8.0;
+            double pz = this.getZ() + Math.cos(rad) * 8.0;
+            serverWorld.spawnParticles(ParticleTypes.SWEEP_ATTACK, px, this.getY() + 4.0, pz, 1, 0, 0, 0, 0);
         }
     }
 
     public void performRangedBarrage(LivingEntity target) {
         if (!(this.getWorld() instanceof ServerWorld serverWorld) || target == null) return;
 
-        triggerAnim(ANIM_RANGED_VOLLEY, 9);
-        this.playSound(SoundEvents.ENTITY_WITHER_SHOOT, 2.2f, 0.95f);
+        triggerAnim(ANIM_RANGED_VOLLEY, 8);
+        this.playSound(SoundEvents.ENTITY_WITHER_SHOOT, 2.5f, 0.9f);
 
-        int count = 2 + getPhase();
-        float boltDamage = (float) (this.getAttributeValue(EntityAttributes.ATTACK_DAMAGE) * 0.85f);
+        int count = 3 + getPhase();
+        float boltDamage = (float) (this.getAttributeValue(EntityAttributes.ATTACK_DAMAGE) * 0.95f * DAMAGE_MULTIPLIER);
 
-        Vec3d origin = new Vec3d(this.getX(), this.getEyeY() + 0.8, this.getZ());
+        Vec3d origin = new Vec3d(this.getX(), this.getEyeY() + 1.0, this.getZ());
         Vec3d aim = target.getEyePos().subtract(origin).normalize();
 
         for (int i = 0; i < count; i++) {
-            double offset = (i - (count - 1) / 2.0) * 0.045;
-            Vec3d dir = aim.add(offset, offset * 0.3, -offset).normalize();
+            double offset = (i - (count - 1) / 2.0) * 0.04;
+            Vec3d dir = aim.add(offset, offset * 0.25, -offset).normalize();
             ShadowBoltEntity bolt = new ShadowBoltEntity(ModEntities.SHADOW_BOLT, serverWorld, this, boltDamage, RANGED_RADIUS);
             bolt.setPosition(origin);
-            bolt.setVelocity(dir.x * 2.8, dir.y * 2.8, dir.z * 2.8);
+            bolt.setVelocity(dir.x * 3.1, dir.y * 3.1, dir.z * 3.1);
             serverWorld.spawnEntity(bolt);
         }
     }
@@ -352,7 +371,7 @@ public class SombraVorazEntity extends HostileEntity {
             if (target == null || !target.isAlive()) return;
 
             double distSq = boss.squaredDistanceTo(target);
-            boss.getLookControl().lookAt(target, 50.0f, 50.0f);
+            boss.getLookControl().lookAt(target, 60.0f, 60.0f);
 
             if (boss.summonCooldown <= 0 && distSq <= RANGED_RADIUS * RANGED_RADIUS) {
                 boss.summonSkeletonArmy();
@@ -360,21 +379,29 @@ public class SombraVorazEntity extends HostileEntity {
             }
 
             if (distSq > MELEE_RADIUS * MELEE_RADIUS) {
-                boss.getNavigation().startMovingTo(target, 1.35);
+                boss.getNavigation().startMovingTo(target, 1.45);
             } else {
                 boss.getNavigation().stop();
             }
 
-            int cooldown = Math.max(6, 14 - (boss.getPhase() - 1) * 3);
+            int cooldown = Math.max(4, 10 - (boss.getPhase() - 1) * 2);
             if (boss.attackCooldown <= 0) {
                 if (distSq <= MELEE_RADIUS * MELEE_RADIUS) {
                     boss.performMeleeSweep(target);
                     boss.attackCooldown = cooldown;
                 } else if (distSq <= RANGED_RADIUS * RANGED_RADIUS) {
                     boss.performRangedBarrage(target);
-                    boss.attackCooldown = cooldown + 2;
+                    boss.attackCooldown = cooldown + 1;
                 }
             }
         }
     }
 }
+```[cite: 11]
+
+### Cómo aplicarlo y probarlo
+
+* Reemplaza el contenido de `src/main/java/com/example/bossmod/entity/SombraVorazEntity.java` en GitHub con este código, guarda con **Commit changes...** y espera el build en **Actions**[cite: 11].
+* Una vez que el JAR compile en verde y lo pongas en tu carpeta `mods` de Minecraft 1.21.4, verás en la barra de jefe el número de fase y los corazones restantes (`[Fase 1 - 3000 ❤]`, luego `7000 ❤` en Fase 2 y `18000 ❤` en Fase 3).
+
+¿Ya quedó listo este último cambio para compilar el JAR final?
