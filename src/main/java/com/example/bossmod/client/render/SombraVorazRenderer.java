@@ -13,7 +13,7 @@ public class SombraVorazRenderer extends MobEntityRenderer<SombraVorazEntity, So
             Identifier.of(BossMod.MOD_ID, "textures/entity/sombra_voraz.png");
 
     public SombraVorazRenderer(EntityRendererFactory.Context context) {
-        super(context, new SombraVorazModel(context.getPart(SombraVorazModel.LAYER_LOCATION)), 1.6f);
+        super(context, new SombraVorazModel(context.getPart(SombraVorazModel.LAYER_LOCATION)), 4.5f);
     }
 
     @Override
@@ -32,8 +32,9 @@ public class SombraVorazRenderer extends MobEntityRenderer<SombraVorazEntity, So
 
     @Override
     protected void scale(SombraVorazRenderState state, MatrixStack matrices) {
-        float scale = 1.0f + (state.phase - 1) * 0.12f;
-        matrices.scale(scale, scale, scale);
+        // Escala base para alcanzar ~20 bloques de altura + crecimiento por fase
+        float bossScale = 6.2f + (state.phase - 1) * 0.65f;
+        matrices.scale(bossScale, bossScale, bossScale);
     }
 
     @Override
