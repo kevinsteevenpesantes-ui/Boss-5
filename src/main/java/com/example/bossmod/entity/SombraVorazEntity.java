@@ -33,6 +33,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.*;
 
 public class SombraVorazEntity extends HostileEntity {
@@ -86,18 +87,21 @@ public class SombraVorazEntity extends HostileEntity {
     }
 
     private static void widenMaxHealthCap(EntityAttribute attribute) {
-        if (attribute instanceof ClampedEntityAttribute clamped) {
-            for (String fieldName : new String[]{"maxValue", "field_23706"}) {
-                try {
-                    Field field = ClampedEntityAttribute.class.getDeclaredField(fieldName);
-                    field.setAccessible(true);
-                    if (field.getDouble(clamped) < MAX_ALLOWED_HEALTH_CAP) {
-                        field.setDouble(clamped, MAX_ALLOWED_HEALTH_CAP);
+        Class<?> current = attribute.getClass();
+        while (current != null && current != Object.class) {
+            for (Field field : current.getDeclaredFields()) {
+                if (field.getType() == double.class && !Modifier.isStatic(field.getModifiers())) {
+                    try {
+                        field.setAccessible(true);
+                        double val = field.getDouble(attribute);
+                        if (val >= 1024.0 && val < MAX_ALLOWED_HEALTH_CAP) {
+                            field.setDouble(attribute, MAX_ALLOWED_HEALTH_CAP);
+                        }
+                    } catch (ReflectiveOperationException ignored) {
                     }
-                    return;
-                } catch (ReflectiveOperationException ignored) {
                 }
             }
+            current = current.getSuperclass();
         }
     }
 
