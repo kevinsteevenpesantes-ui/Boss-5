@@ -19,6 +19,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.io.InputStream;
 import java.util.Optional;
@@ -97,7 +98,7 @@ public final class SkyRiftRenderer {
         Vec3d cameraPos = context.camera().getPos();
 
         matrices.push();
-        Vec3d skyDir = context.camera().getRotation().transform(new org.joml.Vector3f(0.0F, 0.42F, -1.0F));
+        Vector3f skyDir = context.camera().getRotation().transform(new Vector3f(0.0F, 0.42F, -1.0F));
         Vec3d riftWorldPos = cameraPos.add(
                 skyDir.x * 110.0,
                 Math.max(45.0, skyDir.y * 110.0 + 38.0),
@@ -253,7 +254,7 @@ public final class SkyRiftRenderer {
         int count = 28;
         for (int i = 0; i < count; i++) {
             double cycle = ((timeSec * (0.25 + (i % 4) * 0.07) + i * 0.37) % 1.0);
-            float u = (((i * 0.61803398875) % 1.0) * 2.0F - 1.0F);
+            float u = (((i * 0.61803398875F) % 1.0F) * 2.0F - 1.0F);
             float baseX = u * spanHalfWidth * 0.9F;
             float baseY = (float) Math.sin(cycle * Math.PI * 2.0 + i) * (maxOpeningHalfHeight + 4.5F);
 
