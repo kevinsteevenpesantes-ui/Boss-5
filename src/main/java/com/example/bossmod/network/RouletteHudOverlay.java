@@ -13,16 +13,16 @@ public final class RouletteHudOverlay {
     public static final Identifier GUN_TEXTURE =
             Identifier.of(BossMod.MOD_ID, "textures/gui/roulette_gun.png");
 
-    // Orden exacto de 8 colores: Negro, Celeste, Naranja, Verde, Azul, Amarillo, Morado, Rosa
+    // Negro, Celeste, Naranja, Verde, Azul, Amarillo, Morado, Rosa
     private static final int[] SEGMENT_COLORS = {
-            0xFF141418, // Negro
-            0xFF38D6FF, // Celeste
-            0xFFFF7A1A, // Naranja
-            0xFF28D848, // Verde
-            0xFF2448FF, // Azul
-            0xFFFFE024, // Amarillo
-            0xFF8B2BFF, // Morado
-            0xFFFF45C8  // Rosa
+            0xFF141418,
+            0xFF38D6FF,
+            0xFFFF7A1A,
+            0xFF28D848,
+            0xFF2448FF,
+            0xFFFFE024,
+            0xFF8B2BFF,
+            0xFFFF45C8
     };
 
     private RouletteHudOverlay() {
@@ -77,12 +77,10 @@ public final class RouletteHudOverlay {
             radius = 54;
         }
 
-        // Aro exterior dorado tipo feria
         int rimOuter = radius + 8;
         context.fill(cx - rimOuter, cy - rimOuter, cx + rimOuter, cy + rimOuter, 0xFFE6A817);
         context.fill(cx - radius - 2, cy - radius - 2, cx + radius + 2, cy + radius + 2, 0xFF1C1C24);
 
-        // Dibujar 8 sectores circulares mediante bandas radiales rellenas
         int stepsPerSlice = 14;
         int totalSteps = ModRouletteNetworking.SEGMENT_COUNT * stepsPerSlice;
         float angleOffsetRad = (float) Math.toRadians(RouletteClientState.getCurrentAngleDeg() - 90.0F);
@@ -103,7 +101,6 @@ public final class RouletteHudOverlay {
             }
         }
 
-        // Luces alrededor del aro dorado
         int bulbCount = 16;
         for (int i = 0; i < bulbCount; i++) {
             double ang = (2.0 * Math.PI * i) / bulbCount;
@@ -112,10 +109,8 @@ public final class RouletteHudOverlay {
             context.fill(bx - 2, by - 2, bx + 2, by + 2, 0xFFFFF3A1);
         }
 
-        // Pistola giratoria en el centro apuntando hacia el borde
         renderSpinningGun(context, cx, cy, radius, RouletteClientState.getCurrentAngleDeg());
 
-        // Etiqueta del resultado cuando frena
         if (!RouletteClientState.isSpinning() && RouletteClientState.getResultIndex() >= 0) {
             String label = "Color: " + ModRouletteNetworking.getColorName(RouletteClientState.getResultIndex());
             int lw = textRenderer.getWidth(label);
@@ -132,7 +127,6 @@ public final class RouletteHudOverlay {
         int gunLength = Math.max(24, wheelRadius / 2);
         int barrelThickness = 4;
 
-        // Canon/cuerpo alargado rotado desde el centro hacia afuera
         for (int d = -6; d <= gunLength; d++) {
             int gx = cx + (int) Math.round(cos * d);
             int gy = cy + (int) Math.round(sin * d);
@@ -141,7 +135,6 @@ public final class RouletteHudOverlay {
                     gx + barrelThickness / 2 + 1, gy + barrelThickness / 2 + 1, bodyColor);
         }
 
-        // Empunadura perpendicular cerca del centro
         double perpRad = rad + Math.PI / 2.0;
         double pCos = Math.cos(perpRad);
         double pSin = Math.sin(perpRad);
@@ -151,7 +144,6 @@ public final class RouletteHudOverlay {
             context.fill(hx - 2, hy - 2, hx + 3, hy + 3, 0xFF6E3B1E);
         }
 
-        // Pivote central dorado
         context.fill(cx - 5, cy - 5, cx + 6, cy + 6, 0xFFF5B81C);
     }
 }
