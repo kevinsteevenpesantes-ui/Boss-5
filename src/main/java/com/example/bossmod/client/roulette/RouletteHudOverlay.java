@@ -2,41 +2,62 @@ package com.example.bossmod.client.roulette;
 
 import com.example.bossmod.BossMod;
 import com.example.bossmod.network.ModRouletteNetworking;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
 
 public final class RouletteHudOverlay {
 
-    public static final Identifier GUN_TEXTURE =
-            Identifier.of(BossMod.MOD_ID, "textures/gui/roulette_gun.png");
+    private static final int WHEEL_TEX_SIZE = 320;
+    private static final int GUN_TEX_SIZE = 128;
 
-    // Orden exacto de 8 colores: Negro, Celeste, Naranja, Verde, Azul, Amarillo, Morado, Rosa
-    private static final int[] SEGMENT_COLORS = {
-            0xFF16161C, // Negro
-            0xFF28D8FF, // Celeste
-            0xFFFF5A1F, // Naranja
-            0xFF26E038, // Verde
-            0xFF2244FF, // Azul
-            0xFFFFE41E, // Amarillo
-            0xFF8A2BE2, // Morado
-            0xFFFF38C4  // Rosa
+    // Negro, Celeste, Naranja, Verde, Azul, Amarillo, Morado, Rosa
+    private static final int[] SEGMENT_RGB = {
+            0x181820,
+            0x26D6FF,
+            0xFF5A1A,
+            0x24DF38,
+            0x2246FF,
+            0xFFE21C,
+            0x8A2BE2,
+            0xFF36C2
     };
 
-    private static final int[] SEGMENT_HIGHLIGHTS = {
-            0xFF4A4A58, // Brillo Negro
-            0xFF9CF0FF, // Brillo Celeste
-            0xFFFFB478, // Brillo Naranja
-            0xFF9CFF9E, // Brillo Verde
-            0xFF8CA6FF, // Brillo Azul
-            0xFFFFF799, // Brillo Amarillo
-            0xFFD09CFF, // Brillo Morado
-            0xFFFFA8E6  // Brillo Rosa
-    };
+    private static Identifier wheelTextureId = null;
+    private static Identifier gunTextureId = null;
+    private static boolean texturesInitialized = false;
 
     private RouletteHudOverlay() {
+    }
+
+    private static void ensureTexturesInitialized() {
+        if (texturesInitialized) {
+            return;
+        }
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client == null || client.getTextureManager() == null) {
+            return;
+        }
+
+        NativeImage wheelImage = createWheelNativeImage(WHEEL_TEX_SIZE);
+        wheelTextureId = client.getTextureManager().registerDynamicTexture(
+                BossMod.MOD_ID + "_roulette_wheel",
+                new NativeImageBackedTexture(wheelImage)
+        );
+
+        NativeImage gunImage = createGunNativeImage(GUN_TEX_SIZE);
+        gunTextureId = client.getTextureManager().registerDynamicTexture(
+                BossMod.MOD_ID + "_roulette_gun",
+                new NativeImageBackedTexture(gunImage)
+        );
+
+        texturesInitialized = true;
     }
 
     public static void render(DrawContext context, RenderTickCounter tickCounter) {
@@ -44,6 +65,8 @@ public final class RouletteHudOverlay {
         if (client == null || client.player == null) {
             return;
         }
+
+        ensureTexturesInitialized();
 
         float deltaSec = tickCounter.getTickDelta(false) / 20.0F;
         RouletteClientState.update(deltaSec);
@@ -54,7 +77,7 @@ public final class RouletteHudOverlay {
 
         renderAnnouncement(context, textRenderer);
 
-        if (RouletteClientState.isVisible()) {
+        if (RouletteClientState.isVisible() && wheelTextureId != null && gunTextureId != null) {
             renderWheel(context, textRenderer, screenWidth, screenHeight);
         }
     }
@@ -81,187 +104,244 @@ public final class RouletteHudOverlay {
     }
 
     private static void renderWheel(DrawContext context, TextRenderer textRenderer, int screenWidth, int screenHeight) {
+        int drawSize = Math.min(screenWidth, screenHeight) / 2;
+        if (drawSize < 128) {
+            drawSize = 128;
+        }
         int cx = screenWidth / 2;
-        int cy = screenHeight / 2;
-        int radius = Math.min(screenWidth, screenHeight) / 4;
-        if (radius < 62) {
-            radius = 62;
-        }
+        int cy = screenHeight / 2 - 8;
+        int x0 = cx - drawSize / 2;
+        int y0 = cy - drawSize / 2;
 
-        int rimThickness = Math.max(9, radius / 8);
-        int outerRadius = radius + rimThickness;
+        float angleDeg = RouletteClientState.getCurrentAngleDeg();
+
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+
+        // 1. Ruleta circular giratoria (sin marcador arriba)
+        context.getMatrices().push();
+        context.getMatrices().translate((float) cx, (float) cy, 0.0F);
+        context.getMatrices().multiply(
+                net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(angleDeg)
+        );
+        context.drawTexture(
+                RenderLayer::getGuiTextured,
+                wheelTextureId,
+                -drawSize / 2,
+                -drawSize / 2,
+                0.0F,
+                0.0F,
+                drawSize,
+                drawSize,
+                drawSize,
+                drawSize
+        );
+        context.getMatrices().pop();
+
+        // 2. Bombillas doradas orbitando en el aro exterior
+        int bulbOrbitR = (int) (drawSize * 0.455F);
         double timeSec = System.nanoTime() / 1_000_000_000.0;
-
-        // 1. Halo exterior sutil y aro dorado circular
-        fillCircle(context, cx, cy, outerRadius + 2, 0x88F5B81C);
-        fillCircle(context, cx, cy, outerRadius, 0xFFD9940B);
-        fillRing(context, cx, cy, outerRadius - 2, outerRadius - rimThickness + 3, 0xFFFFCC33);
-        fillCircle(context, cx, cy, radius + 2, 0xFF191920);
-
-        // 2. 8 gajos circulares en rotacion
-        float wheelAngleDeg = RouletteClientState.getCurrentAngleDeg();
-        float baseAngleRad = (float) Math.toRadians(wheelAngleDeg - 90.0F);
-        int stepsPerSlice = 20;
-        int totalSteps = ModRouletteNetworking.SEGMENT_COUNT * stepsPerSlice;
-
-        for (int s = 0; s < ModRouletteNetworking.SEGMENT_COUNT; s++) {
-            int baseColor = SEGMENT_COLORS[s];
-            int highlightColor = SEGMENT_HIGHLIGHTS[s];
-
-            for (int k = 0; k < stepsPerSlice; k++) {
-                int stepIdx = s * stepsPerSlice + k;
-                float a0 = baseAngleRad + (float) (2.0 * Math.PI * stepIdx / totalSteps);
-                float a1 = baseAngleRad + (float) (2.0 * Math.PI * (stepIdx + 1) / totalSteps);
-                float midA = 0.5F * (a0 + a1);
-
-                // Linea divisoria oscura entre segmentos
-                boolean isBorder = (k == 0);
-
-                for (int r = 10; r < radius; r += 2) {
-                    int px = Math.round(cx + (float) Math.cos(midA) * r);
-                    int py = Math.round(cy + (float) Math.sin(midA) * r);
-
-                    int pixelColor;
-                    if (isBorder) {
-                        pixelColor = 0xFF141418;
-                    } else if (r > radius - 10) {
-                        pixelColor = highlightColor;
-                    } else {
-                        pixelColor = baseColor;
-                    }
-
-                    context.fill(px - 1, py - 1, px + 2, py + 2, pixelColor);
-                }
-            }
-
-            // Destellos (bokeh / sparkles) dentro de cada gajo como en la imagen
-            float sliceCenterRad = baseAngleRad + (float) ((s + 0.5) * (2.0 * Math.PI / ModRouletteNetworking.SEGMENT_COUNT));
-            renderSliceSparkles(context, cx, cy, radius, sliceCenterRad, s, highlightColor, timeSec);
-        }
-
-        // 3. Luces / bombillas alrededor del aro dorado
-        int bulbCount = 16;
-        int bulbOrbitRadius = radius + rimThickness / 2 + 1;
-        for (int i = 0; i < bulbCount; i++) {
-            double ang = (2.0 * Math.PI * i) / bulbCount + Math.toRadians(wheelAngleDeg * 0.25);
-            int bx = cx + (int) Math.round(Math.cos(ang) * bulbOrbitRadius);
-            int by = cy + (int) Math.round(Math.sin(ang) * bulbOrbitRadius);
-
+        for (int i = 0; i < 16; i++) {
+            double ang = (2.0 * Math.PI * i) / 16.0;
+            int bx = cx + (int) Math.round(Math.cos(ang) * bulbOrbitR);
+            int by = cy + (int) Math.round(Math.sin(ang) * bulbOrbitR);
             boolean lit = ((i + (int) (timeSec * 6.0)) % 2) == 0;
-            fillCircle(context, bx, by, 3, lit ? 0xFFFFF8B8 : 0xFFC78608);
-            fillCircle(context, bx, by, 1, 0xFFFFFFFF);
+            int bulbColor = lit ? 0xFFFFF8B8 : 0xFFD49210;
+            context.fill(bx - 2, by - 2, bx + 2, by + 2, 0xFF3A2204);
+            context.fill(bx - 1, by - 1, bx + 2, by + 2, bulbColor);
         }
 
-        // 4. Pistola giratoria en el centro (reemplaza el marcador superior)
-        renderSpinningGun(context, cx, cy, radius, wheelAngleDeg);
+        // 3. Pistola giratoria en el centro
+        int gunDrawSize = Math.max(48, (int) (drawSize * 0.44F));
+        context.getMatrices().push();
+        context.getMatrices().translate((float) cx, (float) cy, 0.0F);
+        context.getMatrices().multiply(
+                net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(angleDeg)
+        );
+        context.drawTexture(
+                RenderLayer::getGuiTextured,
+                gunTextureId,
+                -gunDrawSize / 2,
+                -gunDrawSize / 2,
+                0.0F,
+                0.0F,
+                gunDrawSize,
+                gunDrawSize,
+                gunDrawSize,
+                gunDrawSize
+        );
+        context.getMatrices().pop();
 
-        // 5. Etiqueta inferior cuando termina de girar
+        // 4. Resultado por encima de la barra de hambre/vida
         if (!RouletteClientState.isSpinning() && RouletteClientState.getResultIndex() >= 0) {
             String label = "Color: " + ModRouletteNetworking.getColorName(RouletteClientState.getResultIndex());
             int lw = textRenderer.getWidth(label);
-            context.fill(cx - lw / 2 - 8, cy + outerRadius + 10, cx + lw / 2 + 8, cy + outerRadius + 26, 0xDD101016);
-            context.drawCenteredTextWithShadow(textRenderer, label, cx, cy + outerRadius + 14, 0xFFFFE04A);
+            int ly = Math.min(cy + drawSize / 2 + 6, screenHeight - 62);
+            context.fill(cx - lw / 2 - 8, ly - 2, cx + lw / 2 + 8, ly + 12, 0xDD101016);
+            context.drawCenteredTextWithShadow(textRenderer, label, cx, ly, 0xFFFFE04A);
         }
     }
 
-    private static void renderSliceSparkles(
-            DrawContext context,
-            int cx,
-            int cy,
-            int radius,
-            float sliceCenterRad,
-            int segmentIndex,
-            int highlightColor,
-            double timeSec
-    ) {
-        double pulse = 0.75 + 0.25 * Math.sin(timeSec * 4.0 + segmentIndex);
+    private static NativeImage createWheelNativeImage(int size) {
+        NativeImage img = new NativeImage(size, size, true);
+        float center = size / 2.0F;
+        float outerRimRadius = size * 0.485F;
+        float innerRimRadius = size * 0.422F;
+        float wheelRadius = size * 0.415F;
+        float hubRadius = size * 0.065F;
 
-        // Destello principal mas grande y suave
-        float r1 = radius * 0.62F;
-        float spread1 = 0.06F * (float) Math.sin(timeSec * 1.5 + segmentIndex * 2.0);
-        int x1 = Math.round(cx + (float) Math.cos(sliceCenterRad + spread1) * r1);
-        int y1 = Math.round(cy + (float) Math.sin(sliceCenterRad + spread1) * r1);
-        fillCircle(context, x1, y1, (int) Math.round(5 * pulse), (highlightColor & 0x00FFFFFF) | 0x66000000);
-        fillCircle(context, x1, y1, 2, 0xCCFFFFFF);
+        double[][] sparkles = {
+                {0.62, -0.07, 4.5, 0.85},
+                {0.42,  0.09, 2.5, 0.75},
+                {0.78,  0.05, 2.0, 0.90},
+                {0.55,  0.08, 4.0, 0.70}
+        };
 
-        // Dos chispas pequenas tipo burbuja/estrella
-        float r2 = radius * 0.40F;
-        int x2 = Math.round(cx + (float) Math.cos(sliceCenterRad - 0.11F) * r2);
-        int y2 = Math.round(cy + (float) Math.sin(sliceCenterRad - 0.11F) * r2);
-        fillCircle(context, x2, y2, 2, 0xAAFFFFFF);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                float dx = x + 0.5F - center;
+                float dy = y + 0.5F - center;
+                float dist = (float) Math.hypot(dx, dy);
 
-        float r3 = radius * 0.78F;
-        int x3 = Math.round(cx + (float) Math.cos(sliceCenterRad + 0.09F) * r3);
-        int y3 = Math.round(cy + (float) Math.sin(sliceCenterRad + 0.09F) * r3);
-        fillCircle(context, x3, y3, 1, 0xEEFFFFFF);
+                if (dist > outerRimRadius + 1.5F) {
+                    img.setColor(x, y, 0x00000000);
+                    continue;
+                }
+
+                // Borde exterior suave anti-aliasing
+                if (dist > outerRimRadius) {
+                    float alpha = Math.max(0.0F, 1.0F - (dist - outerRimRadius) / 1.5F);
+                    img.setColor(x, y, abgr(alpha * 0.75F, 0xF5, 0xB8, 0x1C));
+                    continue;
+                }
+
+                // Aro dorado grueso estilo feria
+                if (dist >= innerRimRadius) {
+                    float t = (dist - innerRimRadius) / Math.max(0.001F, outerRimRadius - innerRimRadius);
+                    float shine = 0.72F + 0.28F * (float) Math.sin(t * Math.PI);
+                    int r = clampByte((int) (255 * shine));
+                    int g = clampByte((int) (204 * shine));
+                    int b = clampByte((int) (42 * shine));
+                    img.setColor(x, y, abgr(1.0F, r, g, b));
+                    continue;
+                }
+
+                // Borde interior oscuro bajo el aro
+                if (dist > wheelRadius) {
+                    img.setColor(x, y, abgr(1.0F, 0x14, 0x14, 0x1A));
+                    continue;
+                }
+
+                // Angulo en sentido horario desde arriba (0 deg arriba)
+                double degFromTop = (Math.toDegrees(Math.atan2(dy, dx)) + 90.0 + 360.0) % 360.0;
+                double sliceSpan = 360.0 / ModRouletteNetworking.SEGMENT_COUNT;
+                int segIdx = (int) (degFromTop / sliceSpan) % ModRouletteNetworking.SEGMENT_COUNT;
+                double localDeg = degFromTop - segIdx * sliceSpan;
+
+                // Linea divisoria oscura entre segmentos
+                if (localDeg < 1.1 || localDeg > sliceSpan - 1.1) {
+                    img.setColor(x, y, abgr(1.0F, 0x16, 0x16, 0x1E));
+                    continue;
+                }
+
+                int rgb = SEGMENT_RGB[segIdx];
+                int baseR = (rgb >> 16) & 0xFF;
+                int baseG = (rgb >> 8) & 0xFF;
+                int baseB = rgb & 0xFF;
+
+                // Brillo radial y glow cerca del borde exterior del gajo
+                float normR = dist / wheelRadius;
+                float edgeGlow = (float) Math.pow(Math.max(0.0F, (normR - 0.55F) / 0.45F), 1.6);
+                float centerShade = 0.85F + 0.15F * normR;
+
+                int r = clampByte((int) (baseR * centerShade + 65 * edgeGlow));
+                int g = clampByte((int) (baseG * centerShade + 65 * edgeGlow));
+                int b = clampByte((int) (baseB * centerShade + 65 * edgeGlow));
+
+                // Destellos suaves dentro de cada gajo como en la imagen de referencia
+                double centerSliceDeg = segIdx * sliceSpan + sliceSpan * 0.5;
+                double diffRad = Math.toRadians(localDeg - sliceSpan * 0.5);
+                for (double[] sp : sparkles) {
+                    float spR = (float) sp[0] * wheelRadius;
+                    float spAngleOffset = (float) sp[1];
+                    float spRadius = (float) sp[2] * (size / 320.0F);
+                    float spStrength = (float) sp[3];
+
+                    float sx = (float) Math.sin(diffRad + spAngleOffset) * spR;
+                    float sy = -(float) Math.cos(diffRad + spAngleOffset) * spR;
+                    // Rotar punto de destello al segmento actual
+                    double segRad = Math.toRadians(centerSliceDeg);
+                    float rotX = (float) (sx * Math.cos(segRad) - sy * Math.sin(segRad));
+                    float rotY = (float) (sx * Math.sin(segRad) + sy * Math.cos(segRad));
+
+                    float dSpark = (float) Math.hypot(dx - rotX, dy - rotY);
+                    if (dSpark < spRadius) {
+                        float glow = (1.0F - dSpark / spRadius) * spStrength;
+                        r = clampByte((int) (r + (255 - r) * glow));
+                        g = clampByte((int) (g + (255 - g) * glow));
+                        b = clampByte((int) (b + (255 - b) * glow));
+                    }
+                }
+
+                // Medallon central dorado
+                if (dist <= hubRadius) {
+                    float hubFactor = 1.0F - (dist / hubRadius) * 0.35F;
+                    r = clampByte((int) (245 * hubFactor));
+                    g = clampByte((int) (190 * hubFactor));
+                    b = clampByte((int) (32 * hubFactor));
+                }
+
+                img.setColor(x, y, abgr(1.0F, r, g, b));
+            }
+        }
+
+        return img;
     }
 
-    private static void renderSpinningGun(DrawContext context, int cx, int cy, int wheelRadius, float angleDeg) {
-        double rad = Math.toRadians(angleDeg - 90.0);
-        double cos = Math.cos(rad);
-        double sin = Math.sin(rad);
+    private static NativeImage createGunNativeImage(int size) {
+        NativeImage img = new NativeImage(size, size, true);
+        float cx = size / 2.0F;
+        float cy = size / 2.0F;
 
-        int gunLength = Math.max(28, (int) (wheelRadius * 0.56F));
+        // Pistola apuntando hacia arriba (-Y, 0 grados) desde el centro
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                float px = x + 0.5F - cx;
+                float py = y + 0.5F - cy;
 
-        // Borde oscuro del canon para darle contraste sobre cualquier color
-        for (int d = -8; d <= gunLength + 1; d++) {
-            int gx = cx + (int) Math.round(cos * d);
-            int gy = cy + (int) Math.round(sin * d);
-            fillCircle(context, gx, gy, 4, 0xFF141418);
-        }
+                // Canon / corredera apuntando hacia arriba (-Y)
+                boolean inBarrel = (Math.abs(px) <= size * 0.045F) && (py >= -size * 0.36F && py <= size * 0.05F);
+                // Punta dorada del canon
+                boolean inMuzzle = (Math.abs(px) <= size * 0.055F) && (py >= -size * 0.39F && py <= -size * 0.32F);
+                // Empunadura inclinada hacia abajo-derecha
+                float gripDx = px - (py * 0.35F);
+                boolean inGrip = (py >= 0.0F && py <= size * 0.20F) && (gripDx >= -size * 0.045F && gripDx <= size * 0.055F);
 
-        // Cuerpo y canon metalico de la pistola apuntando hacia el segmento
-        for (int d = -7; d <= gunLength; d++) {
-            int gx = cx + (int) Math.round(cos * d);
-            int gy = cy + (int) Math.round(sin * d);
-            int color = (d >= gunLength - 6) ? 0xFFFFD43B : (d > 4 ? 0xFF5A6272 : 0xFF3A3F4B);
-            fillCircle(context, gx, gy, 2, color);
-        }
-
-        // Empunadura / cacha en angulo recto
-        double perpRad = rad + Math.PI / 2.0;
-        double pCos = Math.cos(perpRad);
-        double pSin = Math.sin(perpRad);
-        for (int h = 0; h <= 11; h++) {
-            int hx = cx + (int) Math.round(pCos * h);
-            int hy = cy + (int) Math.round(pSin * h);
-            fillCircle(context, hx, hy, 3, 0xFF141418);
-            fillCircle(context, hx, hy, 2, 0xFF8C4A27);
-        }
-
-        // Medallon central dorado giratorio
-        fillCircle(context, cx, cy, 8, 0xFF141418);
-        fillCircle(context, cx, cy, 6, 0xFFF5B81C);
-        fillCircle(context, cx - 1, cy - 1, 3, 0xFFFFF099);
-    }
-
-    private static void fillCircle(DrawContext context, int cx, int cy, int r, int color) {
-        if (r <= 0) {
-            context.fill(cx, cy, cx + 1, cy + 1, color);
-            return;
-        }
-        int r2 = r * r;
-        for (int dy = -r; dy <= r; dy++) {
-            int dy2 = dy * dy;
-            for (int dx = -r; dx <= r; dx++) {
-                if (dx * dx + dy2 <= r2) {
-                    context.fill(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, color);
+                if (inMuzzle) {
+                    img.setColor(x, y, abgr(1.0F, 0xFF, 0xD4, 0x3B));
+                } else if (inBarrel) {
+                    img.setColor(x, y, abgr(1.0F, 0x3B, 0x42, 0x52));
+                } else if (inGrip) {
+                    img.setColor(x, y, abgr(1.0F, 0x7A, 0x3E, 0x1E));
+                } else {
+                    img.setColor(x, y, 0x00000000);
                 }
             }
         }
+
+        return img;
     }
 
-    private static void fillRing(DrawContext context, int cx, int cy, int outerR, int innerR, int color) {
-        int out2 = outerR * outerR;
-        int in2 = Math.max(0, innerR) * Math.max(0, innerR);
-        for (int dy = -outerR; dy <= outerR; dy++) {
-            int dy2 = dy * dy;
-            for (int dx = -outerR; dx <= outerR; dx++) {
-                int d2 = dx * dx + dy2;
-                if (d2 <= out2 && d2 >= in2) {
-                    context.fill(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, color);
-                }
-            }
-        }
+    private static int clampByte(int value) {
+        return Math.max(0, Math.min(255, value));
+    }
+
+    // NativeImage en Minecraft usa formato ABGR
+    private static int abgr(float alpha, int r, int g, int b) {
+        int a = clampByte((int) (alpha * 255.0F));
+        return ((a & 0xFF) << 24)
+                | ((clampByte(b) & 0xFF) << 16)
+                | ((clampByte(g) & 0xFF) << 8)
+                | (clampByte(r) & 0xFF);
     }
 }
