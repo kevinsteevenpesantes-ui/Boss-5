@@ -38,4 +38,10 @@ public class BossModClient implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.GHOST_SKELETON, ctx ->
                 new MinionSkeletonRenderer(ctx, GHOST_SKELETON_LAYER, Identifier.of(BossMod.MOD_ID, "textures/entity/esqueleto_fantasma.png"), true));
 
-        Entity
+        EntityRendererRegistry.register(ModEntities.COBBLESTONE_ZOMBIE, CobblestoneZombieRenderer::new);
+        EntityRendererRegistry.register(ModEntities.CONSUMED_ZOMBIE, ConsumedZombieRenderer::new);
+        EntityRendererRegistry.register(ModEntities.DARK_COBBLESTONE_ZOMBIE, DarkCobblestoneZombieRenderer::new);
+        EntityRendererRegistry.register(ModEntities.COBBLESTONE_SPIDER, CobblestoneSpiderRenderer::new);
+        EntityRendererRegistry.register(ModEntities.MINI_BOSS_OSCURO, MiniBossOscuroRenderer::new);
+    }
+}
