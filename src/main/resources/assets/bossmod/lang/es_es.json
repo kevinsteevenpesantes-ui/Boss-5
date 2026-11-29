@@ -3,5 +3,11 @@
   "entity.bossmod.shadow_bolt": "Descarga Sombría",
   "entity.bossmod.consumed_skeleton": "Esqueleto Consumido",
   "entity.bossmod.dark_skeleton": "Esqueleto Oscuro",
-  "entity.bossmod.ghost_skeleton": "Esqueleto Fantasma"
+  "entity.bossmod.ghost_skeleton": "Esqueleto Fantasma",
+  "entity.bossmod.cobblestone_spider": "Araña de Adoquín",
+  "entity.bossmod.mini_boss_oscuro": "Minijefe Oscuro",
+  "category.bossmod.roulette": "BossMod Ruleta",
+  "key.bossmod.open_roulette_panel": "Abrir panel de ruleta",
+  "key.bossmod.toggle_announcement": "Ocultar/mostrar aviso",
+  "screen.bossmod.roulette_panel": "Panel de Ruleta de Eventos"
 }
