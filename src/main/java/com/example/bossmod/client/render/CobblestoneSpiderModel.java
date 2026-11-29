@@ -198,5 +198,3 @@ public class CobblestoneSpiderModel extends EntityModel<LivingEntityRenderState>
         this.pataDer4.yaw = -0.6981F + legWaveB;
     }
 }
-```[cite: 11]
-  );
