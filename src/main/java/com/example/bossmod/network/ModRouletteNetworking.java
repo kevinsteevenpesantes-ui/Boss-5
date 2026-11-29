@@ -1,6 +1,7 @@
 package com.example.bossmod.network;
 
 import com.example.bossmod.BossMod;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -27,6 +28,14 @@ public final class ModRouletteNetworking {
             "Rosa"
     };
 
+    private static float nightTransitionSeconds = 6.0F;
+    private static boolean nightTransitionActive = false;
+    private static ServerWorld transitionWorld = null;
+    private static long startTimeOfDay = 0L;
+    private static long targetTimeOfDay = 18000L;
+    private static int elapsedTicks = 0;
+    private static int totalTicks = 120;
+
     private ModRouletteNetworking() {
     }
 
@@ -35,6 +44,17 @@ public final class ModRouletteNetworking {
             return "Desconocido";
         }
         return COLOR_NAMES[index];
+    }
+
+    public static float getNightTransitionSeconds() {
+        return nightTransitionSeconds;
+    }
+
+    public static void setNightTransitionSeconds(float seconds) {
+        if (Float.isNaN(seconds) || Float.isInfinite(seconds)) {
+            return;
+        }
+        nightTransitionSeconds = Math.max(0.5F, Math.min(120.0F, seconds));
     }
 
     public static void registerCommonPayloads() {
@@ -54,9 +74,15 @@ public final class ModRouletteNetworking {
                 RoulettePayloads.AnnouncementPayload.ID,
                 RoulettePayloads.AnnouncementPayload.CODEC
         );
+        PayloadTypeRegistry.playC2S().register(
+                RoulettePayloads.NightDurationPayload.ID,
+                RoulettePayloads.NightDurationPayload.CODEC
+        );
     }
 
     public static void registerServerReceivers() {
+        ServerTickEvents.END_SERVER_TICK.register(ModRouletteNetworking::onServerTick);
+
         ServerPlayNetworking.registerGlobalReceiver(
                 RoulettePayloads.SpinRequestPayload.ID,
                 (payload, context) -> {
@@ -78,9 +104,12 @@ public final class ModRouletteNetworking {
 
                         if (chosenIndex == BLACK_INDEX) {
                             ServerWorld world = sender.getServerWorld();
-                            world.setTimeOfDay(18000L);
+                            startGradualNightTransition(world);
 
-                            String nightMsg = "La ruleta saco NEGRO: ha caido la noche.";
+                            String nightMsg = String.format(
+                                    "La ruleta saco NEGRO: anocheciendo en %.1f s.",
+                                    nightTransitionSeconds
+                            );
                             RoulettePayloads.AnnouncementPayload nightPayload =
                                     new RoulettePayloads.AnnouncementPayload(nightMsg);
                             for (ServerPlayerEntity player : PlayerLookup.all(server)) {
@@ -116,5 +145,54 @@ public final class ModRouletteNetworking {
                     });
                 }
         );
+
+        ServerPlayNetworking.registerGlobalReceiver(
+                RoulettePayloads.NightDurationPayload.ID,
+                (payload, context) -> {
+                    MinecraftServer server = context.server();
+                    float sec = payload.seconds();
+                    server.execute(() -> {
+                        setNightTransitionSeconds(sec);
+                        BossMod.LOGGER.info("Duracion de transicion a noche configurada a {} s",
+                                nightTransitionSeconds);
+                    });
+                }
+        );
+    }
+
+    private static void startGradualNightTransition(ServerWorld world) {
+        long currentDayTime = world.getTimeOfDay() % 24000L;
+        long desiredNight = 18000L;
+        long delta = (desiredNight - currentDayTime + 24000L) % 24000L;
+        if (delta == 0L) {
+            delta = 24000L;
+        }
+
+        transitionWorld = world;
+        startTimeOfDay = world.getTimeOfDay();
+        targetTimeOfDay = startTimeOfDay + delta;
+        elapsedTicks = 0;
+        totalTicks = Math.max(10, Math.round(nightTransitionSeconds * 20.0F));
+        nightTransitionActive = true;
+    }
+
+    private static void onServerTick(MinecraftServer server) {
+        if (!nightTransitionActive || transitionWorld == null) {
+            return;
+        }
+
+        elapsedTicks++;
+        double progress = Math.min(1.0, (double) elapsedTicks / (double) totalTicks);
+        // Curva suave para que el cielo oscurezca de forma progresiva
+        double eased = progress * progress * (3.0 - 2.0 * progress);
+        long nextTime = startTimeOfDay + Math.round((targetTimeOfDay - startTimeOfDay) * eased);
+
+        transitionWorld.setTimeOfDay(nextTime);
+
+        if (elapsedTicks >= totalTicks) {
+            transitionWorld.setTimeOfDay(targetTimeOfDay);
+            nightTransitionActive = false;
+            transitionWorld = null;
+        }
     }
 }
