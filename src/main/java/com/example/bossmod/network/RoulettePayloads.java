@@ -76,4 +76,36 @@ public final class RoulettePayloads {
             return ID;
         }
     }
+
+    public record NightRiftStartPayload(float durationSeconds) implements CustomPayload {
+        public static final Id<NightRiftStartPayload> ID =
+                new Id<>(Identifier.of(BossMod.MOD_ID, "roulette_night_rift_start"));
+
+        public static final PacketCodec<PacketByteBuf, NightRiftStartPayload> CODEC =
+                PacketCodec.tuple(
+                        PacketCodecs.FLOAT, NightRiftStartPayload::durationSeconds,
+                        NightRiftStartPayload::new
+                );
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
+    public record QuickTimePayload(long timeOfDay) implements CustomPayload {
+        public static final Id<QuickTimePayload> ID =
+                new Id<>(Identifier.of(BossMod.MOD_ID, "roulette_quick_time"));
+
+        public static final PacketCodec<PacketByteBuf, QuickTimePayload> CODEC =
+                PacketCodec.tuple(
+                        PacketCodecs.LONG, QuickTimePayload::timeOfDay,
+                        QuickTimePayload::new
+                );
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
 }
