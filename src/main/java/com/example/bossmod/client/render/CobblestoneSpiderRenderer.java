@@ -3,7 +3,7 @@ package com.example.bossmod.client.render;
 import com.example.bossmod.BossMod;
 import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.SpiderEntityRenderer;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
+import net.minecraft.client.render.entity.state.SpiderEntityRenderState;
 import net.minecraft.util.Identifier;
 
 public class CobblestoneSpiderRenderer extends SpiderEntityRenderer {
@@ -15,7 +15,7 @@ public class CobblestoneSpiderRenderer extends SpiderEntityRenderer {
     }
 
     @Override
-    public Identifier getTexture(LivingEntityRenderState state) {
+    public Identifier getTexture(SpiderEntityRenderState state) {
         return TEXTURE;
     }
 }
