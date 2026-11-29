@@ -78,6 +78,14 @@ public final class ModRouletteNetworking {
                 RoulettePayloads.NightDurationPayload.ID,
                 RoulettePayloads.NightDurationPayload.CODEC
         );
+        PayloadTypeRegistry.playS2C().register(
+                RoulettePayloads.NightRiftStartPayload.ID,
+                RoulettePayloads.NightRiftStartPayload.CODEC
+        );
+        PayloadTypeRegistry.playC2S().register(
+                RoulettePayloads.QuickTimePayload.ID,
+                RoulettePayloads.QuickTimePayload.CODEC
+        );
     }
 
     public static void registerServerReceivers() {
@@ -106,8 +114,14 @@ public final class ModRouletteNetworking {
                             ServerWorld world = sender.getServerWorld();
                             startGradualNightTransition(world);
 
+                            RoulettePayloads.NightRiftStartPayload riftPayload =
+                                    new RoulettePayloads.NightRiftStartPayload(nightTransitionSeconds);
+                            for (ServerPlayerEntity player : PlayerLookup.all(server)) {
+                                ServerPlayNetworking.send(player, riftPayload);
+                            }
+
                             String nightMsg = String.format(
-                                    "La ruleta saco NEGRO: anocheciendo en %.1f s.",
+                                    "La ruleta saco NEGRO: rasgando el cielo en %.1f s.",
                                     nightTransitionSeconds
                             );
                             RoulettePayloads.AnnouncementPayload nightPayload =
@@ -158,6 +172,21 @@ public final class ModRouletteNetworking {
                     });
                 }
         );
+
+        ServerPlayNetworking.registerGlobalReceiver(
+                RoulettePayloads.QuickTimePayload.ID,
+                (payload, context) -> {
+                    ServerPlayerEntity sender = context.player();
+                    MinecraftServer server = context.server();
+                    long desiredTime = payload.timeOfDay();
+                    server.execute(() -> {
+                        nightTransitionActive = false;
+                        transitionWorld = null;
+                        ServerWorld world = sender.getServerWorld();
+                        world.setTimeOfDay(desiredTime);
+                    });
+                }
+        );
     }
 
     private static void startGradualNightTransition(ServerWorld world) {
@@ -183,7 +212,6 @@ public final class ModRouletteNetworking {
 
         elapsedTicks++;
         double progress = Math.min(1.0, (double) elapsedTicks / (double) totalTicks);
-        // Curva suave para que el cielo oscurezca de forma progresiva
         double eased = progress * progress * (3.0 - 2.0 * progress);
         long nextTime = startTimeOfDay + Math.round((targetTimeOfDay - startTimeOfDay) * eased);
 
