@@ -14,19 +14,19 @@ import net.minecraft.util.Identifier;
 
 public final class RouletteHudOverlay {
 
-    private static final int WHEEL_TEX_SIZE = 320;
+    private static final int WHEEL_TEX_SIZE = 384;
     private static final int GUN_TEX_SIZE = 160;
 
     // Negro, Celeste, Naranja, Verde, Azul, Amarillo, Morado, Rosa
     private static final int[] SEGMENT_RGB = {
             0x181820,
-            0x26D6FF,
-            0xFF5A1A,
-            0x24DF38,
-            0x2246FF,
-            0xFFE21C,
+            0x24D8FF,
+            0xFF5618,
+            0x22E236,
+            0x2244FF,
+            0xFFE41A,
             0x8A2BE2,
-            0xFF36C2
+            0xFF34C0
     };
 
     private static Identifier wheelTextureId = null;
@@ -53,7 +53,7 @@ public final class RouletteHudOverlay {
         );
 
         gunTextureId = Identifier.of(BossMod.MOD_ID, "dynamic/roulette_gun");
-        NativeImage gunImage = createGunNativeImage(GUN_TEX_SIZE);
+        NativeImage gunImage = createGunHookNativeImage(GUN_TEX_SIZE);
         client.getTextureManager().registerTexture(
                 gunTextureId,
                 new NativeImageBackedTexture(gunImage)
@@ -107,22 +107,22 @@ public final class RouletteHudOverlay {
 
     private static void renderWheel(DrawContext context, TextRenderer textRenderer, int screenWidth, int screenHeight) {
         int drawSize = Math.min(screenWidth, screenHeight) / 2;
-        if (drawSize < 128) {
-            drawSize = 128;
+        if (drawSize < 136) {
+            drawSize = 136;
         }
         int cx = screenWidth / 2;
-        int cy = screenHeight / 2 - 8;
+        int cy = screenHeight / 2 - 4;
 
-        float angleDeg = RouletteClientState.getCurrentAngleDeg();
+        float wheelAngleDeg = RouletteClientState.getCurrentAngleDeg();
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
-        // 1. Ruleta circular giratoria
+        // 1. Ruleta circular que gira en circulos
         context.getMatrices().push();
         context.getMatrices().translate((float) cx, (float) cy, 0.0F);
         context.getMatrices().multiply(
-                net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(angleDeg)
+                net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(wheelAngleDeg)
         );
         context.drawTexture(
                 RenderLayer::getGuiTextured,
@@ -138,31 +138,29 @@ public final class RouletteHudOverlay {
         );
         context.getMatrices().pop();
 
-        // 2. Bombillas doradas orbitando en el aro exterior
-        int bulbOrbitR = (int) (drawSize * 0.455F);
+        // 2. Bombillas doradas en el aro exterior girando con la rueda
+        int bulbOrbitR = (int) (drawSize * 0.456F);
         double timeSec = System.nanoTime() / 1_000_000_000.0;
+        double wheelRad = Math.toRadians(wheelAngleDeg);
         for (int i = 0; i < 16; i++) {
-            double ang = (2.0 * Math.PI * i) / 16.0;
+            double ang = (2.0 * Math.PI * i) / 16.0 + wheelRad;
             int bx = cx + (int) Math.round(Math.cos(ang) * bulbOrbitR);
             int by = cy + (int) Math.round(Math.sin(ang) * bulbOrbitR);
             boolean lit = ((i + (int) (timeSec * 6.0)) % 2) == 0;
-            int bulbColor = lit ? 0xFFFFF8B8 : 0xFFD49210;
+            int bulbColor = lit ? 0xFFFFFBE0 : 0xFFD99812;
             context.fill(bx - 2, by - 2, bx + 2, by + 2, 0xFF3A2204);
             context.fill(bx - 1, by - 1, bx + 2, by + 2, bulbColor);
         }
 
-        // 3. Pistola detallada giratoria en el centro
-        int gunDrawSize = Math.max(64, (int) (drawSize * 0.52F));
-        context.getMatrices().push();
-        context.getMatrices().translate((float) cx, (float) cy, 0.0F);
-        context.getMatrices().multiply(
-                net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(angleDeg)
-        );
+        // 3. Pistola fija arriba como gancho indicador (no gira, se queda quieta)
+        int gunDrawSize = Math.max(54, (int) (drawSize * 0.34F));
+        int gunCenterX = cx;
+        int gunCenterY = cy - drawSize / 2 + 2;
         context.drawTexture(
                 RenderLayer::getGuiTextured,
                 gunTextureId,
-                -gunDrawSize / 2,
-                -gunDrawSize / 2,
+                gunCenterX - gunDrawSize / 2,
+                gunCenterY - gunDrawSize / 2,
                 0.0F,
                 0.0F,
                 gunDrawSize,
@@ -170,13 +168,12 @@ public final class RouletteHudOverlay {
                 gunDrawSize,
                 gunDrawSize
         );
-        context.getMatrices().pop();
 
         // 4. Resultado por encima de la barra de hambre/vida
         if (!RouletteClientState.isSpinning() && RouletteClientState.getResultIndex() >= 0) {
             String label = "Color: " + ModRouletteNetworking.getColorName(RouletteClientState.getResultIndex());
             int lw = textRenderer.getWidth(label);
-            int ly = Math.min(cy + drawSize / 2 + 6, screenHeight - 62);
+            int ly = Math.min(cy + drawSize / 2 + 8, screenHeight - 62);
             context.fill(cx - lw / 2 - 8, ly - 2, cx + lw / 2 + 8, ly + 12, 0xDD101016);
             context.drawCenteredTextWithShadow(textRenderer, label, cx, ly, 0xFFFFE04A);
         }
@@ -185,16 +182,16 @@ public final class RouletteHudOverlay {
     private static NativeImage createWheelNativeImage(int size) {
         NativeImage img = new NativeImage(size, size, true);
         float center = size / 2.0F;
-        float outerRimRadius = size * 0.485F;
+        float outerRimRadius = size * 0.486F;
         float innerRimRadius = size * 0.422F;
         float wheelRadius = size * 0.415F;
-        float hubRadius = size * 0.048F;
+        float hubRadius = size * 0.068F;
 
         double[][] sparkles = {
-                {0.62, -0.07, 4.5, 0.85},
-                {0.42,  0.09, 2.5, 0.75},
-                {0.78,  0.05, 2.0, 0.90},
-                {0.55,  0.08, 4.0, 0.70}
+                {0.64, -0.07, 5.5, 0.85},
+                {0.44,  0.09, 3.0, 0.78},
+                {0.80,  0.04, 2.2, 0.92},
+                {0.56,  0.08, 4.5, 0.72}
         };
 
         for (int y = 0; y < size; y++) {
@@ -216,9 +213,9 @@ public final class RouletteHudOverlay {
 
                 if (dist >= innerRimRadius) {
                     float t = (dist - innerRimRadius) / Math.max(0.001F, outerRimRadius - innerRimRadius);
-                    float shine = 0.72F + 0.28F * (float) Math.sin(t * Math.PI);
+                    float shine = 0.74F + 0.26F * (float) Math.sin(t * Math.PI);
                     int r = clampByte((int) (255 * shine));
-                    int g = clampByte((int) (204 * shine));
+                    int g = clampByte((int) (206 * shine));
                     int b = clampByte((int) (42 * shine));
                     img.setColorArgb(x, y, argb(1.0F, r, g, b));
                     continue;
@@ -245,19 +242,19 @@ public final class RouletteHudOverlay {
                 int baseB = rgb & 0xFF;
 
                 float normR = dist / wheelRadius;
-                float edgeGlow = (float) Math.pow(Math.max(0.0F, (normR - 0.55F) / 0.45F), 1.6);
-                float centerShade = 0.85F + 0.15F * normR;
+                float edgeGlow = (float) Math.pow(Math.max(0.0F, (normR - 0.52F) / 0.48F), 1.5);
+                float centerShade = 0.86F + 0.14F * normR;
 
-                int r = clampByte((int) (baseR * centerShade + 65 * edgeGlow));
-                int g = clampByte((int) (baseG * centerShade + 65 * edgeGlow));
-                int b = clampByte((int) (baseB * centerShade + 65 * edgeGlow));
+                int r = clampByte((int) (baseR * centerShade + 70 * edgeGlow));
+                int g = clampByte((int) (baseG * centerShade + 70 * edgeGlow));
+                int b = clampByte((int) (baseB * centerShade + 70 * edgeGlow));
 
                 double centerSliceDeg = segIdx * sliceSpan + sliceSpan * 0.5;
                 double diffRad = Math.toRadians(localDeg - sliceSpan * 0.5);
                 for (double[] sp : sparkles) {
                     float spR = (float) sp[0] * wheelRadius;
                     float spAngleOffset = (float) sp[1];
-                    float spRadius = (float) sp[2] * (size / 320.0F);
+                    float spRadius = (float) sp[2] * (size / 384.0F);
                     float spStrength = (float) sp[3];
 
                     float sx = (float) Math.sin(diffRad + spAngleOffset) * spR;
@@ -275,11 +272,16 @@ public final class RouletteHudOverlay {
                     }
                 }
 
-                if (dist <= hubRadius) {
-                    float hubFactor = 1.0F - (dist / hubRadius) * 0.35F;
-                    r = clampByte((int) (245 * hubFactor));
-                    g = clampByte((int) (190 * hubFactor));
-                    b = clampByte((int) (32 * hubFactor));
+                // Boton central dorado con borde oscuro y brillo
+                if (dist <= hubRadius + 2.5F) {
+                    if (dist > hubRadius) {
+                        img.setColorArgb(x, y, argb(1.0F, 0x18, 0x18, 0x20));
+                    } else {
+                        float hubFactor = 0.78F + 0.22F * (1.0F - dist / hubRadius);
+                        r = clampByte((int) (255 * hubFactor));
+                        g = clampByte((int) (204 * hubFactor));
+                        b = clampByte((int) (36 * hubFactor));
+                    }
                 }
 
                 img.setColorArgb(x, y, argb(1.0F, r, g, b));
@@ -289,75 +291,67 @@ public final class RouletteHudOverlay {
         return img;
     }
 
-    private static NativeImage createGunNativeImage(int size) {
+    /**
+     * Dibuja una pistola fija arriba como gancho indicador apuntando hacia abajo (+Y),
+     * con contorno oscuro grueso estilo comic/HUD, corredera, canon, guardamonte y cacha.
+     */
+    private static NativeImage createGunHookNativeImage(int size) {
         NativeImage img = new NativeImage(size, size, true);
         float cx = size / 2.0F;
         float cy = size / 2.0F;
         float s = size / 160.0F;
 
+        // 1. Contorno oscuro grueso alrededor del gancho-pistola
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 float px = (x + 0.5F - cx) / s;
                 float py = (y + 0.5F - cy) / s;
 
-                if (isGunSilhouette(px, py, 2.2F)) {
-                    img.setColorArgb(x, y, argb(0.95F, 0x0E, 0x0F, 0x14));
+                if (isGunHookSilhouette(px, py, 3.6F)) {
+                    img.setColorArgb(x, y, argb(1.0F, 0x10, 0x10, 0x14));
                 } else {
                     img.setColorArgb(x, y, 0x00000000);
                 }
             }
         }
 
+        // 2. Detalles interiores de la pistola apuntando hacia abajo (+Y)
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 float px = (x + 0.5F - cx) / s;
                 float py = (y + 0.5F - cy) / s;
 
-                boolean inNarrowBarrel = (Math.abs(px) <= 4.2F) && (py >= -54.0F && py <= -30.0F);
-                boolean inMuzzle = (Math.abs(px) <= 5.2F) && (py >= -56.0F && py <= -51.0F);
-                boolean inSlide = (Math.abs(px) <= 7.2F) && (py > -30.0F && py <= 8.0F);
-                boolean inSlideHighlight = (px >= -5.2F && px <= -2.2F) && (py >= -50.0F && py <= 6.0F);
-                boolean inEjectionPort = (px >= 1.5F && px <= 5.5F) && (py >= -18.0F && py <= -7.0F);
-                boolean inFrontSight = (Math.abs(px) <= 2.0F) && (py >= -59.0F && py <= -54.0F);
-                boolean inRearSight = (Math.abs(px) <= 6.5F) && (py >= 5.0F && py <= 9.0F);
+                // Cuerpo / corredera superior (-36 a +4)
+                boolean inSlide = (Math.abs(px) <= 8.5F) && (py >= -36.0F && py <= 4.0F);
+                boolean inSlideHighlight = (px >= -6.2F && px <= -2.5F) && (py >= -34.0F && py <= 2.0F);
 
-                float gripCenterX = 2.0F + Math.max(0.0F, py - 4.0F) * 0.26F;
-                float gripHalfWidth = 6.2F + Math.max(0.0F, py - 4.0F) * 0.04F;
-                boolean inGrip = (py >= 4.0F && py <= 34.0F) && (Math.abs(px - gripCenterX) <= gripHalfWidth);
-                boolean inGripGroove = inGrip && (py >= 11.0F && py <= 30.0F)
-                        && (Math.abs(px - gripCenterX) <= gripHalfWidth - 2.2F)
-                        && (((int) Math.floor(py)) % 4 == 0);
+                // Canon / punta inferior apuntando hacia abajo hacia la ruleta (+4 a +44)
+                boolean inBarrel = (Math.abs(px) <= 4.6F) && (py > 4.0F && py <= 40.0F);
+                boolean inMuzzleTip = (Math.abs(px) <= 5.6F) && (py > 40.0F && py <= 45.0F);
 
-                boolean inTriggerGuardOuter = (px >= -11.0F && px <= 1.0F) && (py >= 6.0F && py <= 17.0F);
-                boolean inTriggerGuardHole = (px >= -8.8F && px <= -0.8F) && (py >= 8.2F && py <= 14.8F);
-                boolean inTrigger = (px >= -5.2F && px <= -2.2F) && (py >= 8.2F && py <= 13.0F);
+                // Empunadura / cacha hacia arriba y ligeramente a la derecha (-34 a -6)
+                float gripCenterX = 2.5F + Math.max(0.0F, -6.0F - py) * 0.22F;
+                boolean inGrip = (py >= -34.0F && py <= -6.0F) && (Math.abs(px - gripCenterX) <= 6.2F);
 
-                float distPivot = (float) Math.hypot(px, py);
-                boolean inPivotRing = distPivot <= 4.6F;
-                boolean inPivotCore = distPivot <= 2.6F;
+                // Guardamonte y gatillo en el lado izquierdo (+2 a +14 en Y)
+                boolean inGuardOuter = (px >= -12.5F && px <= -1.0F) && (py >= 2.0F && py <= 14.0F);
+                boolean inGuardHole = (px >= -10.0F && px <= -2.5F) && (py >= 4.2F && py <= 11.8F);
+                boolean inTrigger = (px >= -6.5F && px <= -3.5F) && (py >= 4.5F && py <= 9.5F);
 
-                if (inPivotCore) {
-                    img.setColorArgb(x, y, argb(1.0F, 0xFF, 0xE2, 0x6A));
-                } else if (inPivotRing) {
-                    img.setColorArgb(x, y, argb(1.0F, 0xF5, 0xB8, 0x1C));
-                } else if (inFrontSight || inRearSight) {
-                    img.setColorArgb(x, y, argb(1.0F, 0x9AA4B8, 0xA6B0C4, 0xB8C2D6));
-                } else if (inMuzzle) {
-                    img.setColorArgb(x, y, argb(1.0F, 0xFF, 0xCC, 0x2E));
-                } else if (inEjectionPort) {
-                    img.setColorArgb(x, y, argb(1.0F, 0x1D, 0x20, 0x28));
+                if (inMuzzleTip) {
+                    img.setColorArgb(x, y, argb(1.0F, 0xFF, 0xD2, 0x38));
+                } else if (inBarrel) {
+                    img.setColorArgb(x, y, argb(1.0F, 0x52, 0x5A, 0x6E));
                 } else if (inSlideHighlight) {
-                    img.setColorArgb(x, y, argb(1.0F, 0x8A, 0x95, 0xAA));
-                } else if (inNarrowBarrel || inSlide) {
-                    img.setColorArgb(x, y, argb(1.0F, 0x46, 0x4E, 0x60));
+                    img.setColorArgb(x, y, argb(1.0F, 0x95, 0xA0, 0xB5));
+                } else if (inSlide) {
+                    img.setColorArgb(x, y, argb(1.0F, 0x45, 0x4D, 0x5E));
                 } else if (inTrigger) {
-                    img.setColorArgb(x, y, argb(1.0F, 0xC8, 0x4B, 0x31));
-                } else if (inTriggerGuardOuter && !inTriggerGuardHole) {
-                    img.setColorArgb(x, y, argb(1.0F, 0x3B, 0x41, 0x50));
-                } else if (inGripGroove) {
-                    img.setColorArgb(x, y, argb(1.0F, 0x4A, 0x24, 0x10));
+                    img.setColorArgb(x, y, argb(1.0F, 0xE0, 0x48, 0x2E));
+                } else if (inGuardOuter && !inGuardHole) {
+                    img.setColorArgb(x, y, argb(1.0F, 0x3D, 0x43, 0x52));
                 } else if (inGrip) {
-                    img.setColorArgb(x, y, argb(1.0F, 0x8C, 0x49, 0x24));
+                    img.setColorArgb(x, y, argb(1.0F, 0x94, 0x4E, 0x26));
                 }
             }
         }
@@ -365,22 +359,14 @@ public final class RouletteHudOverlay {
         return img;
     }
 
-    private static boolean isGunSilhouette(float px, float py, float pad) {
-        boolean barrel = (Math.abs(px) <= 4.2F + pad) && (py >= -54.0F - pad && py <= -30.0F + pad);
-        boolean muzzle = (Math.abs(px) <= 5.2F + pad) && (py >= -56.0F - pad && py <= -51.0F + pad);
-        boolean slide = (Math.abs(px) <= 7.2F + pad) && (py > -30.0F - pad && py <= 8.0F + pad);
-        boolean frontSight = (Math.abs(px) <= 2.0F + pad) && (py >= -59.0F - pad && py <= -54.0F + pad);
-        boolean rearSight = (Math.abs(px) <= 6.5F + pad) && (py >= 5.0F - pad && py <= 9.0F + pad);
-
-        float gripCenterX = 2.0F + Math.max(0.0F, py - 4.0F) * 0.26F;
-        float gripHalfWidth = 6.2F + Math.max(0.0F, py - 4.0F) * 0.04F;
-        boolean grip = (py >= 4.0F - pad && py <= 34.0F + pad)
-                && (Math.abs(px - gripCenterX) <= gripHalfWidth + pad);
-
-        boolean guard = (px >= -11.0F - pad && px <= 1.0F + pad) && (py >= 6.0F - pad && py <= 17.0F + pad);
-        boolean pivot = Math.hypot(px, py) <= 4.6F + pad;
-
-        return barrel || muzzle || slide || frontSight || rearSight || grip || guard || pivot;
+    private static boolean isGunHookSilhouette(float px, float py, float pad) {
+        boolean slide = (Math.abs(px) <= 8.5F + pad) && (py >= -36.0F - pad && py <= 4.0F + pad);
+        boolean barrel = (Math.abs(px) <= 4.6F + pad) && (py > 4.0F - pad && py <= 40.0F + pad);
+        boolean muzzle = (Math.abs(px) <= 5.6F + pad) && (py > 40.0F - pad && py <= 45.0F + pad);
+        float gripCenterX = 2.5F + Math.max(0.0F, -6.0F - py) * 0.22F;
+        boolean grip = (py >= -34.0F - pad && py <= -6.0F + pad) && (Math.abs(px - gripCenterX) <= 6.2F + pad);
+        boolean guard = (px >= -12.5F - pad && px <= -1.0F + pad) && (py >= 2.0F - pad && py <= 14.0F + pad);
+        return slide || barrel || muzzle || grip || guard;
     }
 
     private static int clampByte(int value) {
