@@ -46,6 +46,10 @@ public final class ModRouletteNetworking {
                 RoulettePayloads.SpinStartPayload.ID,
                 RoulettePayloads.SpinStartPayload.CODEC
         );
+        PayloadTypeRegistry.playC2S().register(
+                RoulettePayloads.AnnouncementPayload.ID,
+                RoulettePayloads.AnnouncementPayload.CODEC
+        );
         PayloadTypeRegistry.playS2C().register(
                 RoulettePayloads.AnnouncementPayload.ID,
                 RoulettePayloads.AnnouncementPayload.CODEC
