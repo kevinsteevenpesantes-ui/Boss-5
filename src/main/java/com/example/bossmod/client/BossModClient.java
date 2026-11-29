@@ -2,12 +2,23 @@ package com.example.bossmod.client;
 
 import com.example.bossmod.BossMod;
 import com.example.bossmod.client.render.*;
+import com.example.bossmod.client.roulette.RouletteClientState;
+import com.example.bossmod.client.roulette.RouletteControlScreen;
+import com.example.bossmod.client.roulette.RouletteHudOverlay;
 import com.example.bossmod.entity.ModEntities;
+import com.example.bossmod.network.RoulettePayloads;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
 
 public class BossModClient implements ClientModInitializer {
 
@@ -19,6 +30,9 @@ public class BossModClient implements ClientModInitializer {
 
     public static final EntityModelLayer GHOST_SKELETON_LAYER =
             new EntityModelLayer(Identifier.of(BossMod.MOD_ID, "ghost_skeleton"), "main");
+
+    public static KeyBinding openRoulettePanelKey;
+    public static KeyBinding toggleAnnouncementKey;
 
     @Override
     public void onInitializeClient() {
@@ -43,5 +57,44 @@ public class BossModClient implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.DARK_COBBLESTONE_ZOMBIE, DarkCobblestoneZombieRenderer::new);
         EntityRendererRegistry.register(ModEntities.COBBLESTONE_SPIDER, CobblestoneSpiderRenderer::new);
         EntityRendererRegistry.register(ModEntities.MINI_BOSS_OSCURO, MiniBossOscuroRenderer::new);
+
+        openRoulettePanelKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.bossmod.open_roulette_panel",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_H,
+                "category.bossmod.roulette"
+        ));
+
+        toggleAnnouncementKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.bossmod.toggle_announcement",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_O,
+                "category.bossmod.roulette"
+        ));
+
+        ClientPlayNetworking.registerGlobalReceiver(
+                RoulettePayloads.SpinStartPayload.ID,
+                (payload, context) -> context.client().execute(() ->
+                        RouletteClientState.startSpin(payload.targetSegmentIndex(), payload.seed()))
+        );
+
+        ClientPlayNetworking.registerGlobalReceiver(
+                RoulettePayloads.AnnouncementPayload.ID,
+                (payload, context) -> context.client().execute(() ->
+                        RouletteClientState.setAnnouncement(payload.message()))
+        );
+
+        HudRenderCallback.EVENT.register(RouletteHudOverlay::render);
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (openRoulettePanelKey.wasPressed()) {
+                if (client.currentScreen == null) {
+                    client.setScreen(new RouletteControlScreen());
+                }
+            }
+            while (toggleAnnouncementKey.wasPressed()) {
+                RouletteClientState.toggleAnnouncementVisibility();
+            }
+        });
     }
 }
