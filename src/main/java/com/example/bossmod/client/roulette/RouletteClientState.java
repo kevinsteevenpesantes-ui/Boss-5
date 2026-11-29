@@ -23,7 +23,10 @@ public final class RouletteClientState {
     public static void startSpin(int targetSegmentIndex, long seed) {
         int clamped = Math.floorMod(targetSegmentIndex, ModRouletteNetworking.SEGMENT_COUNT);
         float sliceAngle = 360.0F / ModRouletteNetworking.SEGMENT_COUNT;
-        float desiredRestAngle = (clamped * sliceAngle + sliceAngle * 0.5F) % 360.0F;
+        // El segmento s empieza en s * sliceAngle desde arriba; su centro esta en s * sliceAngle + sliceAngle/2.
+        // Al rotar la rueda en sentido horario por +theta, el punto que estaba en -theta queda arriba (0 deg).
+        float sliceCenterDeg = clamped * sliceAngle + sliceAngle * 0.5F;
+        float desiredRestAngle = (360.0F - (sliceCenterDeg % 360.0F)) % 360.0F;
 
         float normalizedCurrent = ((currentAngleDeg % 360.0F) + 360.0F) % 360.0F;
         float deltaToTarget = (desiredRestAngle - normalizedCurrent + 360.0F) % 360.0F;
@@ -49,7 +52,7 @@ public final class RouletteClientState {
             if (progress >= 1.0) {
                 currentAngleDeg = targetAngleDeg;
                 spinning = false;
-                hideTimerSec = 2.6F;
+                hideTimerSec = 2.8F;
             }
         } else if (visible && hideTimerSec > 0.0F) {
             hideTimerSec -= deltaSeconds;
