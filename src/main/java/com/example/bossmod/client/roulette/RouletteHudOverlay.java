@@ -98,11 +98,19 @@ public final class RouletteHudOverlay {
         TextRenderer textRenderer = client.textRenderer;
         int screenWidth = client.getWindow().getScaledWidth();
         int screenHeight = client.getWindow().getScaledHeight();
+        double timeSec = System.nanoTime() / 1_000_000_000.0;
 
+        // 1. Animacion de noche con grieta negra y gris
+        if (RouletteClientState.isNightRiftActive()) {
+            renderBlackGrayRiftAnimation(context, screenWidth, screenHeight, RouletteClientState.getNightRiftProgress(), timeSec);
+        }
+
+        // 2. Aviso global (esquina superior izquierda, ocultable con O)
         renderAnnouncement(context, textRenderer);
 
+        // 3. Ruleta con animaciones luminosas + pistola fija arriba como gancho
         if (RouletteClientState.isVisible() && wheelTextureId != null && gunTextureId != null) {
-            renderWheel(context, textRenderer, screenWidth, screenHeight);
+            renderWheel(context, textRenderer, screenWidth, screenHeight, timeSec);
         }
     }
 
@@ -127,25 +135,36 @@ public final class RouletteHudOverlay {
         context.drawTextWithShadow(textRenderer, msg, x + 8, y + 7, 0xFFFFFFFF);
     }
 
-    private static void renderWheel(DrawContext context, TextRenderer textRenderer, int screenWidth, int screenHeight) {
+    private static void renderWheel(
+            DrawContext context,
+            TextRenderer textRenderer,
+            int screenWidth,
+            int screenHeight,
+            double timeSec
+    ) {
         int drawSize = Math.min(screenWidth, screenHeight) / 2;
         if (drawSize < 144) {
             drawSize = 144;
         }
         int cx = screenWidth / 2;
         int cy = screenHeight / 2;
+        int radius = drawSize / 2;
 
         float wheelAngleDeg = RouletteClientState.getCurrentAngleDeg();
 
-        // 1. Ruleta circular que gira en circulos
+        // Pulso sutil de escala cuando gira o brilla
+        float pulseScale = 1.0F + 0.015F * (float) Math.sin(timeSec * 8.0);
+
+        // 1. Ruleta circular giratoria
         context.getMatrices().push();
         context.getMatrices().translate((float) cx, (float) cy, 0.0F);
         context.getMatrices().multiply(RotationAxis.POSITIVE_Z.rotationDegrees(wheelAngleDeg));
+        context.getMatrices().scale(pulseScale, pulseScale, 1.0F);
         context.drawTexture(
                 RenderLayer::getGuiTextured,
                 wheelTextureId,
-                -drawSize / 2,
-                -drawSize / 2,
+                -radius,
+                -radius,
                 0.0F,
                 0.0F,
                 drawSize,
@@ -153,26 +172,57 @@ public final class RouletteHudOverlay {
                 drawSize,
                 drawSize
         );
+
+        // 2. Animaciones luminosas en los 8 colores (barridos de luz y destellos brillantes)
+        double sliceArc = (2.0 * Math.PI) / ModRouletteNetworking.SEGMENT_COUNT;
+        for (int s = 0; s < ModRouletteNetworking.SEGMENT_COUNT; s++) {
+            double startAng = s * sliceArc - Math.PI / 2.0;
+            double midAng = startAng + sliceArc * 0.5;
+
+            // Ola de brillo radial que recorre cada gajo continuamente
+            double wavePos = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(timeSec * 5.2 + s * 0.9));
+            int waveR = (int) Math.round(radius * 0.36 * wavePos);
+            int wx = (int) Math.round(Math.cos(midAng) * waveR);
+            int wy = (int) Math.round(Math.sin(midAng) * waveR);
+            int sweepColor = (s == 0) ? 0x55B8C0CC : 0x66FFFFFF;
+            fillSoftGlow(context, wx, wy, 10, sweepColor);
+
+            // Chispas / estrellas brillantes que orbitan y parpadean dentro del color
+            for (int p = 0; p < 3; p++) {
+                double phase = timeSec * (2.6 + p * 0.7) + s * 1.3 + p * 2.1;
+                double angOffset = Math.sin(phase) * (sliceArc * 0.28);
+                double radFactor = 0.22 + 0.14 * (0.5 + 0.5 * Math.cos(phase * 1.4));
+                int px = (int) Math.round(Math.cos(midAng + angOffset) * (radius * radFactor));
+                int py = (int) Math.round(Math.sin(midAng + angOffset) * (radius * radFactor));
+
+                double twinkle = 0.5 + 0.5 * Math.sin(timeSec * 9.0 + s * 2.0 + p * 1.7);
+                if (twinkle > 0.35) {
+                    int sparkleSize = (p == 0 && twinkle > 0.75) ? 3 : 2;
+                    int sparkColor = (s == 0) ? 0xEED0D6E0 : 0xFFFFFFFF;
+                    context.fill(px - sparkleSize / 2, py - sparkleSize / 2,
+                            px + sparkleSize, py + sparkleSize, sparkColor);
+                }
+            }
+        }
         context.getMatrices().pop();
 
-        // 2. Bombillas doradas en el aro exterior girando con la rueda
+        // 3. Bombillas doradas en el aro exterior girando con la rueda
         int bulbOrbitR = (int) (drawSize * 0.456F);
-        double timeSec = System.nanoTime() / 1_000_000_000.0;
         double wheelRad = Math.toRadians(wheelAngleDeg);
         for (int i = 0; i < 16; i++) {
             double ang = (2.0 * Math.PI * i) / 16.0 + wheelRad;
             int bx = cx + (int) Math.round(Math.cos(ang) * bulbOrbitR);
             int by = cy + (int) Math.round(Math.sin(ang) * bulbOrbitR);
-            boolean lit = ((i + (int) (timeSec * 6.0)) % 2) == 0;
-            int bulbColor = lit ? 0xFFFFFBE0 : 0xFFD99812;
+            boolean lit = ((i + (int) (timeSec * 7.0)) % 2) == 0;
+            int bulbColor = lit ? 0xFFFFFCE0 : 0xFFD99812;
             context.fill(bx - 2, by - 2, bx + 2, by + 2, 0xFF3A2204);
             context.fill(bx - 1, by - 1, bx + 2, by + 2, bulbColor);
         }
 
-        // 3. Pistola fija arriba como gancho indicador (no gira, se queda quieta)
+        // 4. Pistola fija arriba como gancho indicador (no gira, se queda quieta)
         int gunDrawSize = Math.max(58, (int) (drawSize * 0.36F));
         int gunCenterX = cx;
-        int gunCenterY = cy - drawSize / 2 + 2;
+        int gunCenterY = cy - radius + 2;
         context.drawTexture(
                 RenderLayer::getGuiTextured,
                 gunTextureId,
@@ -186,13 +236,123 @@ public final class RouletteHudOverlay {
                 gunDrawSize
         );
 
-        // 4. Resultado por encima de la barra de hambre/vida
+        // 5. Resultado por encima de la barra de hambre/vida
         if (!RouletteClientState.isSpinning() && RouletteClientState.getResultIndex() >= 0) {
             String label = "Color: " + ModRouletteNetworking.getColorName(RouletteClientState.getResultIndex());
             int lw = textRenderer.getWidth(label);
-            int ly = Math.min(cy + drawSize / 2 + 8, screenHeight - 62);
+            int ly = Math.min(cy + radius + 8, screenHeight - 62);
             context.fill(cx - lw / 2 - 8, ly - 2, cx + lw / 2 + 8, ly + 12, 0xDD101016);
             context.drawCenteredTextWithShadow(textRenderer, label, cx, ly, 0xFFFFE04A);
+        }
+    }
+
+    /**
+     * Animacion llamativa cuando cae NEGRO: oscurecimiento progresivo con niebla negra/gris,
+     * grieta diagonal dentada con brillo gris plata y particulas oscuras/plateadas flotantes.
+     */
+    private static void renderBlackGrayRiftAnimation(
+            DrawContext context,
+            int w,
+            int h,
+            float progress,
+            double timeSec
+    ) {
+        // Envolvente de apertura al inicio y cierre suave al final
+        float envelope;
+        if (progress < 0.18F) {
+            envelope = progress / 0.18F;
+        } else if (progress > 0.82F) {
+            envelope = Math.max(0.0F, (1.0F - progress) / 0.18F);
+        } else {
+            envelope = 1.0F;
+        }
+        float smoothEnv = envelope * envelope * (3.0F - 2.0F * envelope);
+
+        // 1. Velo oscuro / niebla gris-negra que cubre progresivamente el cielo
+        int veilAlpha = Math.min(185, Math.round(165.0F * smoothEnv));
+        context.fill(0, 0, w, h, (veilAlpha << 24) | 0x0A0B0E);
+
+        // Bandas de niebla gris oscura ondulante
+        int bandCount = 6;
+        for (int b = 0; b < bandCount; b++) {
+            double wave = Math.sin(timeSec * 1.8 + b * 1.25);
+            int bandY = (int) ((h * (b + 0.5)) / bandCount + wave * 18.0);
+            int bandH = Math.max(14, (int) (26 * smoothEnv));
+            int bandAlpha = Math.min(90, Math.round(58.0F * smoothEnv));
+            context.fill(0, bandY - bandH / 2, w, bandY + bandH / 2, (bandAlpha << 24) | 0x262930);
+        }
+
+        // 2. Grieta diagonal llamativa de esquina superior-izquierda a inferior-derecha (en tonos negro y gris)
+        float openSpan = Math.min(1.0F, smoothEnv * 1.15F);
+        int steps = 48;
+        float startX = w * 0.08F;
+        float startY = h * 0.12F;
+        float endX = w * 0.92F;
+        float endY = h * 0.88F;
+
+        for (int i = 0; i <= steps; i++) {
+            float t = (float) i / (float) steps;
+            float distFromCenter = Math.abs(t - 0.5F) * 2.0F;
+            if (distFromCenter > openSpan) {
+                continue;
+            }
+
+            float taper = (float) Math.pow(1.0F - distFromCenter / Math.max(0.01F, openSpan), 0.65);
+            float jag = (float) (Math.sin(t * 26.0 + timeSec * 7.5) * 10.0 + Math.cos(t * 47.0 - timeSec * 5.0) * 5.0) * taper;
+
+            float gx = startX + (endX - startX) * t - jag * 0.55F;
+            float gy = startY + (endY - startY) * t + jag * 0.55F;
+
+            int rx = Math.round(gx);
+            int ry = Math.round(gy);
+
+            // Aura gris ceniza exterior
+            int auraHalf = Math.max(4, Math.round(28.0F * taper * smoothEnv));
+            context.fill(rx - auraHalf, ry - auraHalf, rx + auraHalf, ry + auraHalf, 0x383A4048);
+
+            // Borde gris plata brillante de la grieta
+            int rimHalf = Math.max(2, Math.round(12.0F * taper * smoothEnv));
+            context.fill(rx - rimHalf, ry - rimHalf, rx + rimHalf, ry + rimHalf, 0xAABCC2CC);
+
+            // Nucleo negro abismal en el centro de la grieta
+            int coreHalf = Math.max(1, Math.round(6.5F * taper * smoothEnv));
+            context.fill(rx - coreHalf, ry - coreHalf, rx + coreHalf, ry + coreHalf, 0xF2060709);
+        }
+
+        // 3. Particulas / chispas negras y grises flotando alrededor de la grieta
+        int particleCount = 34;
+        for (int p = 0; p < particleCount; p++) {
+            double seed = p * 19.37;
+            double cycle = ((timeSec * (0.35 + (p % 5) * 0.08) + seed) % 1.0);
+            float tLine = (float) ((p + 0.5) / particleCount);
+            float baseX = startX + (endX - startX) * tLine;
+            float baseY = startY + (endY - startY) * tLine;
+
+            double driftAng = seed + timeSec * 1.4;
+            float spread = (float) (cycle * 85.0 * smoothEnv);
+            int px = Math.round(baseX + (float) Math.cos(driftAng) * spread);
+            int py = Math.round(baseY + (float) Math.sin(driftAng) * spread - (float) (cycle * 24.0));
+
+            int size = (p % 3 == 0) ? 3 : 2;
+            int pAlpha = Math.min(220, Math.round(190.0F * smoothEnv * (1.0F - (float) cycle * 0.6F)));
+            int pColor = (p % 2 == 0) ? ((pAlpha << 24) | 0xC8CDD6) : ((pAlpha << 24) | 0x111216);
+            context.fill(px - size / 2, py - size / 2, px + size, py + size, pColor);
+        }
+    }
+
+    private static void fillSoftGlow(DrawContext context, int cx, int cy, int r, int argbColor) {
+        int r2 = r * r;
+        for (int dy = -r; dy <= r; dy++) {
+            for (int dx = -r; dx <= r; dx++) {
+                int d2 = dx * dx + dy * dy;
+                if (d2 <= r2) {
+                    float falloff = 1.0F - (float) Math.sqrt(d2) / r;
+                    int baseA = (argbColor >>> 24) & 0xFF;
+                    int a = Math.max(0, Math.min(255, Math.round(baseA * falloff)));
+                    int c = (a << 24) | (argbColor & 0x00FFFFFF);
+                    context.fill(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, c);
+                }
+            }
         }
     }
 
