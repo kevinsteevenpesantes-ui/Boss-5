@@ -3,5 +3,11 @@
   "entity.bossmod.shadow_bolt": "Shadow Bolt",
   "entity.bossmod.consumed_skeleton": "Consumed Skeleton",
   "entity.bossmod.dark_skeleton": "Dark Skeleton",
-  "entity.bossmod.ghost_skeleton": "Ghost Skeleton"
+  "entity.bossmod.ghost_skeleton": "Ghost Skeleton",
+  "entity.bossmod.cobblestone_spider": "Cobblestone Spider",
+  "entity.bossmod.mini_boss_oscuro": "Mini Boss Oscuro",
+  "category.bossmod.roulette": "BossMod Roulette",
+  "key.bossmod.open_roulette_panel": "Open Roulette Panel",
+  "key.bossmod.toggle_announcement": "Toggle Announcement",
+  "screen.bossmod.roulette_panel": "Event Roulette Panel"
 }
