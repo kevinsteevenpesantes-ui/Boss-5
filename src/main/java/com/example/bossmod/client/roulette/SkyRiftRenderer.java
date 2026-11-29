@@ -4,9 +4,9 @@ import com.example.bossmod.BossMod;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
@@ -19,7 +19,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 import java.io.InputStream;
 import java.util.Optional;
@@ -68,6 +67,9 @@ public final class SkyRiftRenderer {
         sealInitialized = true;
     }
 
+    /**
+     * Renderiza la grieta en el cielo 3D, la abertura progresiva y la foca asomando.
+     */
     public static void renderInSky(WorldRenderContext context) {
         if (!RouletteClientState.isNightRiftActive()) {
             return;
@@ -95,11 +97,11 @@ public final class SkyRiftRenderer {
         Vec3d cameraPos = context.camera().getPos();
 
         matrices.push();
-        Vector3f forwardVec = context.camera().getRotation().transform(new Vector3f(0.0F, 0.35F, -1.0F));
+        Vec3d skyDir = context.camera().getRotation().transform(new org.joml.Vector3f(0.0F, 0.42F, -1.0F));
         Vec3d riftWorldPos = cameraPos.add(
-                forwardVec.x * 110.0,
-                Math.max(48.0, forwardVec.y * 110.0 + 40.0),
-                forwardVec.z * 110.0
+                skyDir.x * 110.0,
+                Math.max(45.0, skyDir.y * 110.0 + 38.0),
+                skyDir.z * 110.0
         );
         matrices.translate(
                 riftWorldPos.x - cameraPos.x,
@@ -120,7 +122,7 @@ public final class SkyRiftRenderer {
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
         RenderSystem.depthMask(false);
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
 
         Matrix4f mat = matrices.peek().getPositionMatrix();
         Tessellator tessellator = Tessellator.getInstance();
@@ -219,7 +221,7 @@ public final class SkyRiftRenderer {
         matrices.push();
         matrices.translate(0.0F, yOffset, 0.35F);
 
-        RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
+        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
         RenderSystem.setShaderTexture(0, sealDynamicId);
 
         int alpha = MathHelper.clamp((int) (smoothPeek * 255.0F), 0, 255);
@@ -245,13 +247,13 @@ public final class SkyRiftRenderer {
             float openAmount,
             double timeSec
     ) {
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
         BufferBuilder buffer = tessellator.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
 
         int count = 28;
         for (int i = 0; i < count; i++) {
             double cycle = ((timeSec * (0.25 + (i % 4) * 0.07) + i * 0.37) % 1.0);
-            float u = (float) (((i * 0.61803398875) % 1.0) * 2.0 - 1.0);
+            float u = (((i * 0.61803398875) % 1.0) * 2.0F - 1.0F);
             float baseX = u * spanHalfWidth * 0.9F;
             float baseY = (float) Math.sin(cycle * Math.PI * 2.0 + i) * (maxOpeningHalfHeight + 4.5F);
 
