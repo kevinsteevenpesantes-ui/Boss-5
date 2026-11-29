@@ -199,13 +199,4 @@ public class CobblestoneSpiderModel extends EntityModel<LivingEntityRenderState>
     }
 }
 ```[cite: 11]
-
-### Cómo conectarlo para que use tu modelo y tu textura `128 x 64`
-
-* **1. `CobblestoneSpiderRenderer.java`:** Haz que extienda `MobEntityRenderer<CobblestoneSpiderEntity, LivingEntityRenderState, CobblestoneSpiderModel>` (ajusta el import de `CobblestoneSpiderEntity` según el paquete donde tengas tu clase de entidad de araña) y apunte a `textures/entity/cobblestone_spider.png` (asegúrate de subir tu PNG de `128 x 64` con ese nombre o cambiar la ruta a `textures/entity/arana_cobblestone_sombras1.png`)[cite: 10, 11].
-* **2. `BossModClient.java`:** Registra la capa en `onInitializeClient()`:
-  ```java
-  EntityModelLayerRegistry.registerModelLayer(
-          CobblestoneSpiderModel.LAYER_LOCATION,
-          CobblestoneSpiderModel::getTexturedModelData
   );
