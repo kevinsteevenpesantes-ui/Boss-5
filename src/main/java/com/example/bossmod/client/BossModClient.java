@@ -84,6 +84,12 @@ public class BossModClient implements ClientModInitializer {
                         RouletteClientState.setAnnouncement(payload.message()))
         );
 
+        ClientPlayNetworking.registerGlobalReceiver(
+                RoulettePayloads.NightRiftStartPayload.ID,
+                (payload, context) -> context.client().execute(() ->
+                        RouletteClientState.startNightRift(payload.durationSeconds()))
+        );
+
         HudRenderCallback.EVENT.register(RouletteHudOverlay::render);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
