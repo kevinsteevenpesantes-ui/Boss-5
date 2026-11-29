@@ -23,7 +23,6 @@ public final class RouletteClientState {
     public static void startSpin(int targetSegmentIndex, long seed) {
         int clamped = Math.floorMod(targetSegmentIndex, ModRouletteNetworking.SEGMENT_COUNT);
         float sliceAngle = 360.0F / ModRouletteNetworking.SEGMENT_COUNT;
-        // Centro del segmento objetivo medido en sentido horario desde arriba (0 deg)
         float desiredRestAngle = (clamped * sliceAngle + sliceAngle * 0.5F) % 360.0F;
 
         float normalizedCurrent = ((currentAngleDeg % 360.0F) + 360.0F) % 360.0F;
@@ -44,7 +43,6 @@ public final class RouletteClientState {
         if (spinning) {
             double elapsed = nowSeconds() - spinStartTimeSec;
             double progress = Math.min(1.0, Math.max(0.0, elapsed / spinDurationSec));
-            // Curva ease-out cubica suave para frenado realista
             double eased = 1.0 - Math.pow(1.0 - progress, 3.0);
             currentAngleDeg = (float) (startAngleDeg + (targetAngleDeg - startAngleDeg) * eased);
 
