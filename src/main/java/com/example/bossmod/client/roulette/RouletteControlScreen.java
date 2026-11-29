@@ -13,6 +13,7 @@ public class RouletteControlScreen extends Screen {
 
     private TextFieldWidget announcementField;
     private TextFieldWidget nightSecondsField;
+    private ButtonWidget toggleRiftButton;
     private String statusFeedback = "";
 
     public RouletteControlScreen() {
@@ -22,18 +23,18 @@ public class RouletteControlScreen extends Screen {
     @Override
     protected void init() {
         int centerX = this.width / 2;
-        int topY = 34;
+        int topY = 26;
 
         this.addDrawableChild(ButtonWidget.builder(
                 Text.literal("Lanzar ruleta (Aleatorio)"),
                 btn -> ClientPlayNetworking.send(new RoulettePayloads.SpinRequestPayload(-1))
         ).dimensions(centerX - 110, topY, 220, 20).build());
 
-        int gridStartY = topY + 26;
+        int gridStartY = topY + 24;
         int btnW = 105;
-        int btnH = 20;
+        int btnH = 18;
         int gapX = 10;
-        int gapY = 5;
+        int gapY = 4;
 
         for (int i = 0; i < ModRouletteNetworking.SEGMENT_COUNT; i++) {
             final int colorIdx = i;
@@ -49,14 +50,14 @@ public class RouletteControlScreen extends Screen {
             ).dimensions(bx, by, btnW, btnH).build());
         }
 
-        // Configuracion de segundos para que el cielo se haga de noche poco a poco (Color Negro)
+        // Controles de noche, grieta y hora rapida
         int nightY = gridStartY + 4 * (btnH + gapY) + 18;
         this.nightSecondsField = new TextFieldWidget(
                 this.textRenderer,
                 centerX - 110,
                 nightY,
                 145,
-                20,
+                18,
                 Text.literal("Segundos de noche")
         );
         this.nightSecondsField.setMaxLength(6);
@@ -78,16 +79,44 @@ public class RouletteControlScreen extends Screen {
                         this.statusFeedback = "Ingresa un numero valido (ej. 6)";
                     }
                 }
-        ).dimensions(centerX + 40, nightY, 70, 20).build());
+        ).dimensions(centerX + 40, nightY, 70, 18).build());
+
+        int extraRowY = nightY + 22;
+        this.addDrawableChild(ButtonWidget.builder(
+                Text.literal("Poner Dia"),
+                btn -> {
+                    ClientPlayNetworking.send(new RoulettePayloads.QuickTimePayload(1000L));
+                    this.statusFeedback = "Hora cambiada a Dia";
+                }
+        ).dimensions(centerX - 110, extraRowY, 68, 18).build());
+
+        this.addDrawableChild(ButtonWidget.builder(
+                Text.literal("Probar Grieta"),
+                btn -> {
+                    RouletteClientState.startNightRift(ModRouletteNetworking.getNightTransitionSeconds());
+                    this.statusFeedback = "Animacion de grieta activada";
+                }
+        ).dimensions(centerX - 37, extraRowY, 74, 18).build());
+
+        this.toggleRiftButton = this.addDrawableChild(ButtonWidget.builder(
+                Text.literal(getRiftButtonText()),
+                btn -> {
+                    RouletteClientState.toggleRiftEnabled();
+                    btn.setMessage(Text.literal(getRiftButtonText()));
+                    this.statusFeedback = RouletteClientState.isRiftEnabled()
+                            ? "Grieta nocturna activada"
+                            : "Grieta nocturna desactivada";
+                }
+        ).dimensions(centerX + 42, extraRowY, 68, 18).build());
 
         // Campo de texto y boton para enviar aviso global (arriba a la izquierda, ocultable con O)
-        int msgY = nightY + 34;
+        int msgY = extraRowY + 32;
         this.announcementField = new TextFieldWidget(
                 this.textRenderer,
                 centerX - 110,
                 msgY,
                 145,
-                20,
+                18,
                 Text.literal("Mensaje de aviso")
         );
         this.announcementField.setMaxLength(140);
@@ -103,19 +132,23 @@ public class RouletteControlScreen extends Screen {
                         this.statusFeedback = "Aviso enviado";
                     }
                 }
-        ).dimensions(centerX + 40, msgY, 70, 20).build());
+        ).dimensions(centerX + 40, msgY, 70, 18).build());
+    }
+
+    private String getRiftButtonText() {
+        return RouletteClientState.isRiftEnabled() ? "Grieta: ON" : "Grieta: OFF";
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         this.renderBackground(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 14, 0xFFFFD43B);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 11, 0xFFFFD43B);
 
         context.drawCenteredTextWithShadow(
                 this.textRenderer,
-                "Tiempo en hacerse de noche (Negro, seg.):",
+                "Segundos para hacer de noche y abrir grieta (Negro):",
                 this.width / 2,
-                this.nightSecondsField.getY() - 11,
+                this.nightSecondsField.getY() - 10,
                 0xFFD0D0D8
         );
 
@@ -123,7 +156,7 @@ public class RouletteControlScreen extends Screen {
                 this.textRenderer,
                 "Aviso global (arriba izq.) - Pulsa O para ocultar/mostrar",
                 this.width / 2,
-                this.announcementField.getY() - 11,
+                this.announcementField.getY() - 10,
                 0xFFD0D0D8
         );
 
@@ -132,7 +165,7 @@ public class RouletteControlScreen extends Screen {
                     this.textRenderer,
                     this.statusFeedback,
                     this.width / 2,
-                    this.announcementField.getY() + 26,
+                    this.announcementField.getY() + 23,
                     0xFF8CFF9E
             );
         }
