@@ -17,14 +17,17 @@ public final class RouletteClientState {
     private static String announcementText = "";
     private static boolean announcementHiddenByUser = false;
 
+    private static boolean nightRiftActive = false;
+    private static boolean riftEnabled = true;
+    private static double nightRiftStartSec = 0.0;
+    private static double nightRiftDurationSec = 6.0;
+
     private RouletteClientState() {
     }
 
     public static void startSpin(int targetSegmentIndex, long seed) {
         int clamped = Math.floorMod(targetSegmentIndex, ModRouletteNetworking.SEGMENT_COUNT);
         float sliceAngle = 360.0F / ModRouletteNetworking.SEGMENT_COUNT;
-        // El segmento s empieza en s * sliceAngle desde arriba; su centro esta en s * sliceAngle + sliceAngle/2.
-        // Al rotar la rueda en sentido horario por +theta, el punto que estaba en -theta queda arriba (0 deg).
         float sliceCenterDeg = clamped * sliceAngle + sliceAngle * 0.5F;
         float desiredRestAngle = (360.0F - (sliceCenterDeg % 360.0F)) % 360.0F;
 
@@ -42,7 +45,40 @@ public final class RouletteClientState {
         visible = true;
     }
 
+    public static void startNightRift(float durationSeconds) {
+        nightRiftDurationSec = Math.max(0.5, Math.min(120.0, durationSeconds));
+        nightRiftStartSec = nowSeconds();
+        nightRiftActive = true;
+    }
+
+    public static void toggleRiftEnabled() {
+        riftEnabled = !riftEnabled;
+    }
+
+    public static boolean isRiftEnabled() {
+        return riftEnabled;
+    }
+
+    public static boolean isNightRiftActive() {
+        return nightRiftActive && riftEnabled;
+    }
+
+    public static float getNightRiftProgress() {
+        if (!nightRiftActive) {
+            return 0.0F;
+        }
+        double elapsed = nowSeconds() - nightRiftStartSec;
+        return (float) Math.min(1.0, Math.max(0.0, elapsed / nightRiftDurationSec));
+    }
+
     public static void update(float deltaSeconds) {
+        if (nightRiftActive) {
+            double elapsed = nowSeconds() - nightRiftStartSec;
+            if (elapsed >= nightRiftDurationSec + 0.8) {
+                nightRiftActive = false;
+            }
+        }
+
         if (spinning) {
             double elapsed = nowSeconds() - spinStartTimeSec;
             double progress = Math.min(1.0, Math.max(0.0, elapsed / spinDurationSec));
