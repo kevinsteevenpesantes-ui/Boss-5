@@ -4,9 +4,9 @@ import com.example.bossmod.BossMod;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
@@ -19,6 +19,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.io.InputStream;
 import java.util.Optional;
@@ -67,9 +68,6 @@ public final class SkyRiftRenderer {
         sealInitialized = true;
     }
 
-    /**
-     * Renderiza la grieta en el cielo 3D, la abertura progresiva y la foca asomando.
-     */
     public static void renderInSky(WorldRenderContext context) {
         if (!RouletteClientState.isNightRiftActive()) {
             return;
@@ -83,27 +81,25 @@ public final class SkyRiftRenderer {
         ensureSealTexture(client);
 
         float progress = RouletteClientState.getNightRiftProgress();
-        // Comienza cerrada (0.0), se abre progresivamente y cierra suavemente al final
         float openAmount = computeOpenAmount(progress);
         if (openAmount <= 0.005F) {
             return;
         }
 
-        double timeSec = System.nanoTime() / 1_000_000_000.0;
         MatrixStack matrices = context.matrixStack();
         if (matrices == null) {
             return;
         }
 
+        double timeSec = System.nanoTime() / 1_000_000_000.0;
         Vec3d cameraPos = context.camera().getPos();
 
         matrices.push();
-        // Posicionamos la grieta alta en el cielo, orientada hacia la camara para verse en la boveda celeste
-        Vec3d skyDir = context.camera().getRotation().transform(new org.joml.Vector3f(0.0F, 0.42F, -1.0F));
+        Vector3f skyDir = context.camera().getRotation().transform(new Vector3f(0.0F, 0.42F, -1.0F));
         Vec3d riftWorldPos = cameraPos.add(
-                skyDir.x * 110.0,
-                Math.max(45.0, skyDir.y * 110.0 + 38.0),
-                skyDir.z * 110.0
+                skyDir.x() * 110.0,
+                Math.max(45.0, skyDir.y() * 110.0 + 38.0),
+                skyDir.z() * 110.0
         );
         matrices.translate(
                 riftWorldPos.x - cameraPos.x,
@@ -111,7 +107,6 @@ public final class SkyRiftRenderer {
                 riftWorldPos.z - cameraPos.z
         );
 
-        // Orientar hacia la camara con leve inclinacion diagonal como una rasgadura celeste
         float yaw = -context.camera().getYaw();
         float pitch = context.camera().getPitch();
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yaw));
@@ -125,7 +120,7 @@ public final class SkyRiftRenderer {
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
         RenderSystem.depthMask(false);
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
 
         Matrix4f mat = matrices.peek().getPositionMatrix();
         Tessellator tessellator = Tessellator.getInstance();
@@ -191,7 +186,7 @@ public final class SkyRiftRenderer {
         int eB = edgeRgb & 0xFF;
 
         for (int i = 0; i <= segments; i++) {
-            float u = (i / (float) segments) * 2.0F - 1.0F; // -1 a +1
+            float u = (i / (float) segments) * 2.0F - 1.0F;
             float x = u * halfWidth;
             float distFromCenter = Math.abs(u);
             float taper = (float) Math.pow(Math.max(0.0F, 1.0F - distFromCenter), 0.72);
@@ -214,7 +209,6 @@ public final class SkyRiftRenderer {
     }
 
     private static void renderPeekingSeal(MatrixStack matrices, float openAmount, float maxOpeningHalfHeight, double timeSec) {
-        // La foca emerge hacia adelante y hacia arriba desde la abertura de la grieta
         float peekFactor = MathHelper.clamp((openAmount - 0.14F) / 0.65F, 0.0F, 1.0F);
         float smoothPeek = peekFactor * peekFactor * (3.0F - 2.0F * peekFactor);
 
@@ -225,7 +219,7 @@ public final class SkyRiftRenderer {
         matrices.push();
         matrices.translate(0.0F, yOffset, 0.35F);
 
-        RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
+        RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
         RenderSystem.setShaderTexture(0, sealDynamicId);
 
         int alpha = MathHelper.clamp((int) (smoothPeek * 255.0F), 0, 255);
@@ -241,6 +235,8 @@ public final class SkyRiftRenderer {
 
         BufferRenderer.drawWithGlobalProgram(buffer.end());
         matrices.pop();
+
+        RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
     }
 
     private static void renderSkyRiftParticles(
@@ -251,51 +247,4 @@ public final class SkyRiftRenderer {
             float openAmount,
             double timeSec
     ) {
-        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
-        BufferBuilder buffer = tessellator.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
-
-        int count = 28;
-        for (int i = 0; i < count; i++) {
-            double cycle = ((timeSec * (0.25 + (i % 4) * 0.07) + i * 0.37) % 1.0);
-            float u = (((i * 0.61803398875) % 1.0) * 2.0F - 1.0F);
-            float baseX = u * spanHalfWidth * 0.9F;
-            float baseY = (float) Math.sin(cycle * Math.PI * 2.0 + i) * (maxOpeningHalfHeight + 4.5F);
-
-            float px = baseX + (float) (Math.cos(timeSec * 1.6 + i) * 2.2 * cycle);
-            float py = baseY + (float) (cycle * 5.0 * openAmount);
-            float sz = (0.28F + (i % 3) * 0.14F) * openAmount;
-
-            int a = MathHelper.clamp((int) ((1.0 - Math.abs(cycle - 0.5) * 2.0) * 210 * openAmount), 0, 255);
-            boolean graySpark = (i % 2 == 0);
-            int r = graySpark ? 195 : 14;
-            int g = graySpark ? 202 : 15;
-            int b = graySpark ? 214 : 20;
-
-            buffer.vertex(mat, px - sz, py - sz, 0.2F).color(r, g, b, a);
-            buffer.vertex(mat, px + sz, py - sz, 0.2F).color(r, g, b, a);
-            buffer.vertex(mat, px + sz, py + sz, 0.2F).color(r, g, b, a);
-            buffer.vertex(mat, px - sz, py + sz, 0.2F).color(r, g, b, a);
-        }
-
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
-    }
-
-    private static NativeImage createFallbackSealImage(int size) {
-        NativeImage img = new NativeImage(size, size, true);
-        float c = size / 2.0F;
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) {
-                float dx = (x + 0.5F - c) / c;
-                float dy = (y + 0.5F - c) / c;
-                float r = (float) Math.hypot(dx, dy * 1.15F);
-                if (r <= 0.72F && dy <= 0.78F) {
-                    int argb = (0xFF << 24) | (0x9A << 16) | (0x9E << 8) | 0xA6;
-                    img.setColorArgb(x, y, argb);
-                } else {
-                    img.setColorArgb(x, y, 0x00000000);
-                }
-            }
-        }
-        return img;
-    }
-}
+        BufferBuilder buffer = tessellator.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR
