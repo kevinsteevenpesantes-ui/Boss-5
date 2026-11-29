@@ -60,4 +60,20 @@ public final class RoulettePayloads {
             return ID;
         }
     }
+
+    public record NightDurationPayload(float seconds) implements CustomPayload {
+        public static final Id<NightDurationPayload> ID =
+                new Id<>(Identifier.of(BossMod.MOD_ID, "roulette_night_duration"));
+
+        public static final PacketCodec<PacketByteBuf, NightDurationPayload> CODEC =
+                PacketCodec.tuple(
+                        PacketCodecs.FLOAT, NightDurationPayload::seconds,
+                        NightDurationPayload::new
+                );
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
 }
